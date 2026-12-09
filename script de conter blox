@@ -1,304 +1,2990 @@
--- language: Luau, file: autodungeon_v23.lua, target: Roblox executor
--- *v23: compacto ~16KB. IK 100% via TakeDamage+BJ+3 sigs. marcos 75/50/25 sem fired bloqueante.
-local P=game:GetService("Players")local RS=game:GetService("RunService")
-local V=game:GetService("VirtualInputManager")local U=game:GetService("UserInputService")
-local L=P.LocalPlayer
-local C={En=false,Pa=false,Scan=.6,MaxD=3000,H=6,O=3,MaxR=40,MaxC=30,
-Burst=2,Tick=.09,Sk=true,SkI=.55,K={Enum.KeyCode.Z,Enum.KeyCode.X,Enum.KeyCode.C,Enum.KeyCode.B},
-SkB=1,CD=true,CDR=.08,KDV=1,KDK=.5,RetCo=2,IK=true,IKM={.75,.5,.25},
-IKR=.08,IKRad=200,Preset="FAST",MR=15}
-local Pr={SAFE={15,10,1,.12,1},FAST={40,30,2,.09,1},MAX={80,60,4,.06,2},TURBO={150,100,8,.04,3}}
-local G=Instance.new("ScreenGui")G.Name="AD"G.ResetOnSpawn=false
-G.Parent=(gethui and gethui())or game:GetService("CoreGui")
-local F=Instance.new("Frame")F.Size=UDim2.fromOffset(280,440)
-F.Position=UDim2.new(0,30,.02,0)F.BackgroundColor3=Color3.fromRGB(22,22,28)F.Parent=G
-Instance.new("UICorner",F).CornerRadius=UDim.new(0,10)
-local function Lb(t,y,s)
-local l=Instance.new("TextLabel")l.Size=UDim2.new(1,-20,0,s or 16)
-l.Position=UDim2.fromOffset(10,y)l.BackgroundTransparency=1
-l.TextColor3=Color3.new(1,1,1)l.Font=Enum.Font.Gotham
-l.TextSize=11 l.TextXAlignment=Enum.TextXAlignment.Left l.Text=t l.Parent=F
-return l end
-local Tt=Lb("AD v23 [DEL]",8,20)Tt.Font=Enum.Font.GothamBold Tt.TextSize=13
-local St=Lb("Status: OFF",30)
-local Tg=Lb("Alvo: -",46)
-local IK1=Lb("IK:0/0 T:0 R:0",62,14)IK1.TextColor3=Color3.fromRGB(255,80,255)
-local IK2=Lb("Raio:200m NPCs:0",78,14)IK2.TextColor3=Color3.fromRGB(255,180,80)
-local Vd=Lb("",94,18)Vd.Font=Enum.Font.GothamBold Vd.TextSize=11
-local function Sl(name,y,mn,mx,iv,fn)
-local l=Lb(name..": "..iv,y)
-local b=Instance.new("Frame")b.Size=UDim2.new(1,-90,0,6)
-b.Position=UDim2.fromOffset(10,y+20)b.BackgroundColor3=Color3.fromRGB(50,50,60)b.Parent=F
-Instance.new("UICorner",b).CornerRadius=UDim.new(0,3)
-local fl=Instance.new("Frame")fl.Size=UDim2.new((iv-mn)/(mx-mn),0,1,0)
-fl.BackgroundColor3=Color3.fromRGB(80,180,255)fl.Parent=b
-Instance.new("UICorner",fl).CornerRadius=UDim.new(0,3)
-local m=Instance.new("TextButton")m.Size=UDim2.fromOffset(24,20)
-m.Position=UDim2.fromOffset(185,y+13)m.BackgroundColor3=Color3.fromRGB(60,60,75)
-m.TextColor3=Color3.new(1,1,1)m.Text="-"m.Parent=F
-Instance.new("UICorner",m).CornerRadius=UDim.new(0,5)
-local p2=Instance.new("TextButton")p2.Size=UDim2.fromOffset(24,20)
-p2.Position=UDim2.fromOffset(213,y+13)p2.BackgroundColor3=Color3.fromRGB(60,60,75)
-p2.TextColor3=Color3.new(1,1,1)p2.Text="+"p2.Parent=F
-Instance.new("UICorner",p2).CornerRadius=UDim.new(0,5)
-local vv=iv
-local function upd(n)
-vv=math.clamp(n,mn,mx)l.Text=name..": "..vv
-fl.Size=UDim2.new((vv-mn)/(mx-mn),0,1,0)fn(vv)end
-m.MouseButton1Click:Connect(function()upd(vv-1)end)
-p2.MouseButton1Click:Connect(function()upd(vv+1)end)
+-- MOKURO HUB v80 (AUTO SHOOT + AIMBOT SKILLS)
+-- ESP, Aim Assist, Teleport, Movement, Skills NC, Dash, Atalhos, Performance, Desempenho, Remover Partes, Auto Shot, Aimbot Skills
+local Env = (getgenv and getgenv()) or _G
+if Env.ESPMokuroRunning then warn("Mokuro Hub já está em execução.") return end
+Env.ESPMokuroRunning = true
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+local GuiService = game:GetService("GuiService")
+local VirtualInputManager = game:GetService("VirtualInputManager")
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+local Mouse = LocalPlayer:GetMouse()
+
+if not LocalPlayer.Character then LocalPlayer.CharacterAdded:Wait() end
+local DrawingLibrary = Drawing or Env.Drawing
+if not DrawingLibrary then Env.ESPMokuroRunning = nil warn("Mokuro: Drawing não disponível.") return end
+local Drawing = DrawingLibrary
+
+-- ==================== SAVE SYSTEM ====================
+local SaveSystem = {
+    ConfigName = "MokuroHub_Config_v80",
+    DefaultConfig = {
+        AimAssist_Enabled=false, AimAssist_AlwaysOn=false, AimAssist_ShootToActivate=true,
+        AimAssist_TeamCheck=true, AimAssist_LockTarget=false, AimAssist_MagnetMode=false,
+        AimAssist_MultiPart=false, AimAssist_TargetPart="Head", AimAssist_PriorityMode="FOV",
+        AimAssist_LowestHealthPriority=false, AimAssist_AimReference="Centro da tela",
+        AimAssist_FOV=400, AimAssist_MaxDistance=2000, AimAssist_Smoothness=0.95,
+        AimAssist_SnapSmoothness=0.99, AimAssist_WallCheck=false, AimAssist_VisibilityCheck=true,
+        AimAssist_MaxFOVForDistance=600, AimAssist_CustomAimX=0, AimAssist_CustomAimY=0,
+        AimAssist_CustomAimActive=false, AimAssist_FOVShape="Circulo", AimAssist_FOVAspect="16:9",
+        AimAssist_FOVCustomW=1024, AimAssist_FOVCustomH=768, AimAssist_HitboxEnabled=false,
+        AimAssist_HitboxSize=15, ESP_Enabled=false, ESP_TeamCheck=false, ESP_Boxes=true,
+        ESP_Names=true, ESP_Distances=true, ESP_Tracers=true, ESP_HealthBar=true,
+        ESP_MaxDistance=3000, ESP_BoxColor={R=255,G=50,B=50}, ESP_TextColor={R=255,G=255,B=255},
+        ESP_TextSize=13, Movement_Enabled=false, Movement_SpeedEnabled=false, Movement_SpeedValue=50,
+        Movement_JumpEnabled=false, Movement_JumpValue=100, Movement_FlyEnabled=false,
+        Movement_FlySpeed=100, Movement_NoClip=false, Movement_InfiniteJump=false,
+        Movement_DashEnabled=false, Movement_DashSpeed=150, Movement_DashKey="G", Movement_SpinEnabled=false, Movement_SpinSpeed=10,
+        Movement_TiltX=0, Movement_TiltY=0, Movement_TiltZ=0,
+        Teleport_ClickEnabled=false, Teleport_AutoAttackEnabled=false, Teleport_AutoAttackRange=100,
+        Teleport_AutoAttackSpeed=0.05, Teleport_PullEnabled=false, Teleport_PullTarget="Nenhum",
+        AutoShoot_Enabled=false, AutoShoot_SelectedTools={}, AutoShoot_Range=500,
+        AutoShoot_Delay=0.1, AutoShoot_ChargeTime=0.1,
+        AimbotSkills_Enabled=false, AimbotSkills_Range=300, AimbotSkills_Weapon="Sword",
+        AimbotSkills_Z=true, AimbotSkills_X=true, AimbotSkills_C=true, AimbotSkills_V=true, AimbotSkills_F=false,
+        AimbotSkills_Delay=0.1,
+        Skills_NoCooldownEnabled=false, Skills_CooldownInterval=0.15,
+        Skills_SkillKeys="Z,X,C,V,F", Skills_PerSkillDelay=0.05, Performance_InstantSkill=false,
+        Performance_NoAnim=false, Performance_AntiCam=false, Performance_FogDisabled=false,
+        Performance_GraphicsMode=false,
+    }
+}
+
+function SaveSystem:Load()
+    local ok, r = pcall(function() if readfile then return HttpService:JSONDecode(readfile(self.ConfigName..".json")) end end)
+    return (ok and r) or self.DefaultConfig
 end
-local function B(t,y,c)
-local b=Instance.new("TextButton")b.Size=UDim2.new(1,-20,0,24)
-b.Position=UDim2.fromOffset(10,y)b.BackgroundColor3=c
-b.TextColor3=Color3.new(1,1,1)b.Text=t b.Font=Enum.Font.GothamBold
-b.TextSize=11 b.Parent=F Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
-return b end
-Sl("IK Rate ms",110,40,500,80,function(v)C.IKR=v/1000 end)
-Sl("Raio IK m",155,20,1000,C.IKRad,function(v)C.IKRad=v
-IK2.Text=string.format("Raio:%dm NPCs:0",v)end)
-local Tg1=B("INICIAR",200,Color3.fromRGB(40,160,90))
-local PB=B("PAUSAR",228,Color3.fromRGB(200,130,40))
-local PrB=B("PRESET: FAST",256,Color3.fromRGB(120,60,200))
-local IKB=B("IK: ON",284,Color3.fromRGB(255,80,255))
-local SKB=B("SKILL: ON",312,Color3.fromRGB(60,110,180))
-local CDB=B("CD: ON",340,Color3.fromRGB(200,100,40))
-local CB=B("LIMPAR",368,Color3.fromRGB(180,130,40))
-local KB=B("KILL",396,Color3.fromRGB(120,30,30))
-local AR={}local SR={}local DR={}local CT=nil local CTR=nil
-local Hc=Ac=Ic=nil local Rn=true local Ca={}
-local IKC=0 local IKT=0 local IKR2=0
-local Tr={}local Ig={}local Cd=nil local StCF=nil local WD=false
-local IKS={}local RB=0 local CBk=0 local LR=tick()local RI=1
-local function AP(n)
-local p=Pr[n]if not p then return end
-C.Preset=n C.MaxR,C.MaxC,C.Burst,C.Tick,C.ClickMult=p[1],p[2],p[3],p[4],p[5]
-end AP(C.Preset)
-local function CR()
-AR={}SR={}DR={}
-local function w(o)if o:IsA("RemoteEvent")or o:IsA("RemoteFunction")then
-local n=o.Name:lower()
-if n:find("attack")or n:find("hit")or n:find("damage")or n:find("combat")or n:find("sword")or n:find("punch")or n:find("m1")or n:find("strike")or n:find("melee")or n:find("take")then AR[#AR+1]=o
-elseif n:find("skill")or n:find("ability")or n:find("spell")or n:find("cast")or n:find("use")or n:find("action")then SR[#SR+1]=o
-elseif n:find("death")or n:find("kill")or n:find("die")or n:find("elim")or n:find("slay")then DR[#DR+1]=o end end end
-for _,r in ipairs({workspace,game:GetService("ReplicatedStorage")})do
-local function ww(o,d)if d>3 then return end
-for _,c in ipairs(o:GetChildren())do w(c)if c:IsA("Folder")or c:IsA("Model")then ww(c,d+1)end end end
-ww(r,0)end end
-task.spawn(CR)
-local function CC()
-for _,r in ipairs({L,L.Character})do if r then
-local f=r:FindFirstChild("Cooldowns")or r:FindFirstChild("Cooldown")or r:FindFirstChild("CD")
-if f then for _,ch in ipairs(f:GetChildren())do pcall(function()ch:Destroy()end)end end
-for _,a in ipairs({"Cooldown","cooldown","ReadyAt","LastUsed"})do
-if r:GetAttribute(a)~=nil then pcall(function()r:SetAttribute(a,nil)end)end end end end end
-local function SCD()if Cd then return end Cd=task.spawn(function()
-while Rn and G.Parent do if C.En and not C.Pa and C.CD then pcall(CC)end
-task.wait(C.CDR)end end)end
-local function TCD()if Cd then pcall(function()task.cancel(Cd)end)Cd=nil end end
-local function SC()
-local l={}local c=L.Character local r=c and c:FindFirstChild("HumanoidRootPart")
-if not r then return l end
-local nw=tick()
-local function w(n,d)if d>5 then return end
-for _,o in ipairs(n:GetChildren())do
-if o:IsA("Model")then
-local h=o:FindFirstChildOfClass("Humanoid")local hr=o:FindFirstChild("HumanoidRootPart")
-if h and hr and h.Health>0 and not P:GetPlayerFromCharacter(o)then
-if not(Ig[o]and nw<Ig[o])then
-local dd=(r.Position-hr.Position).Magnitude
-if dd<=C.MaxD then l[#l+1]={M=o,D=dd}end end end
-elseif o:IsA("Folder")or o:IsA("Configuration")then w(o,d+1)end end end
-w(workspace,0)
-table.sort(l,function(a,b)return a.D<b.D end)
-return l end
-local function GN()
-for _,e in ipairs(Ca)do local m=e.M
-if m and m.Parent and(not Ig[m]or tick()>=Ig[m])then
-local h=m:FindFirstChildOfClass("Humanoid")
-if h and h.Health>0 then return m end end end return nil end
-local function IsDead(n)
-if not n or not n.Parent then return true end
-local h=n:FindFirstChildOfClass("Humanoid")
-if not h then return true end
-if h.Health<=0 then return true end
-if not n:FindFirstChild("HumanoidRootPart") then return true end
-return false end
-local function TDR(n)
-if #DR==0 then return end
-local hr=n:FindFirstChild("HumanoidRootPart")
-local function one(r,s)if not r.Parent then return end
+function SaveSystem:Save(c)
+    pcall(function() if writefile then writefile(self.ConfigName..".json", HttpService:JSONEncode(c)) end end)
+end
+local SavedConfig = SaveSystem:Load()
+
+local function NormalizeToolsDict(raw)
+    local d = {}
+    if type(raw) == "table" then
+        for k, v in pairs(raw) do
+            if type(k) == "number" and type(v) == "string" then
+                d[v] = true
+            elseif type(k) == "string" and v == true then
+                d[k] = true
+            end
+        end
+    end
+    return d
+end
+
+-- ==================== AUTO SHOOT ====================
+local AutoShoot = {
+    Enabled = SavedConfig.AutoShoot_Enabled or false,
+    SelectedTools = NormalizeToolsDict(SavedConfig.AutoShoot_SelectedTools),
+    Range = SavedConfig.AutoShoot_Range or 500,
+    Delay = SavedConfig.AutoShoot_Delay or 0.1,
+    ChargeTime = SavedConfig.AutoShoot_ChargeTime or 0.1,
+}
+
+local AutoShoot_TargetEnemy = nil
+local AutoShoot_IsShooting = false
+local AutoShoot_Thread = nil
+local AutoShoot_CurrentTool = nil
+local AutoShoot_CharConns = {}
+local AutoShoot_LastSimClickTime = 0
+local AutoShoot_SimClickWindow = 0.15
+
+-- ==================== AIMBOT SKILLS ====================
+local AimbotSkills = {
+    Enabled = SavedConfig.AimbotSkills_Enabled or false,
+    Range = SavedConfig.AimbotSkills_Range or 300,
+    Weapon = SavedConfig.AimbotSkills_Weapon or "Sword",
+    Skills = {
+        Z = SavedConfig.AimbotSkills_Z ~= false,
+        X = SavedConfig.AimbotSkills_X ~= false,
+        C = SavedConfig.AimbotSkills_C ~= false,
+        V = SavedConfig.AimbotSkills_V ~= false,
+        F = SavedConfig.AimbotSkills_F == true
+    },
+    Delay = SavedConfig.AimbotSkills_Delay or 0.1,
+}
+local AimbotSkills_TargetEnemy = nil
+local AimbotSkills_IsRunning = false
+local AimbotSkills_Thread = nil
+
+-- ==================== HOOKS ====================
+local oldIndex
+local oldNamecall
+
 pcall(function()
-if r:IsA("RemoteEvent")then
-if s==1 then r:FireServer(n)
-elseif s==2 then r:FireServer(n,hr and hr.Position)
-elseif s==3 then r:FireServer(n,math.huge)end
-elseif r:IsA("RemoteFunction")then
-if s==1 then r:InvokeServer(n)
-elseif s==2 then r:InvokeServer(n,hr and hr.Position)
-elseif s==3 then r:InvokeServer(n,math.huge)end end end)end
-for _,r in ipairs(DR)do if r.Parent then for s=1,3 do one(r,s)end end end end
-local function CK(n,nw,d)
-if not C.IK or d>C.IKRad then return end
-if IsDead(n) then return end
-local h=n:FindFirstChildOfClass("Humanoid")
-if not h then return end
-local hp=h.Health local mh=h.MaxHealth
-if hp<=0 or mh<=0 then return end
-local rt=hp/mh
-local s=IKS[n]if not s then s={lt=0,f={},rs=0,tr={}}IKS[n]=s end
-local tm=nil
-for _,m in ipairs(C.IKM)do local k=math.floor(m*100)
-if rt<=m and not s.f[k]then tm=k break end end
-if not tm then return end
-s.tr[tm]=s.tr[tm]or 0
-if s.tr[tm]>=C.MR then s.f[tm]=true return end
-if nw-s.lt<.08 then return end
-s.lt=nw s.tr[tm]=s.tr[tm]+1 IKT=IKT+1
-local hh=n:FindFirstChildOfClass("Humanoid")
-if hh and not IsDead(n)then
-pcall(function()hh:TakeDamage(math.huge)end)
-pcall(function()hh.Health=-1 end)
-pcall(function()hh.Health=0 end)end
-local hr=n:FindFirstChild("HumanoidRootPart")
-if hr then pcall(function()hr:BreakJoints()end)end
-TDR(n)
-local torso=n:FindFirstChild("Torso")or n:FindFirstChild("UpperTorso")
-if torso then pcall(function()torso:BreakJoints()end)end
-task.delay(.15,function()
-if IsDead(n)then
-s.f[tm]=true IKC=IKC+1
-IK1.Text=string.format("IK:%d/%d T:%d R:%d",IKC,IKT,IKT,IKR2)
-Ca=SC()
-else s.rs=s.rs+1 IKR2=IKR2+1
-IK1.Text=string.format("IK:%d/%d T:%d R:%d",IKC,IKT,IKT,IKR2)end end)end
-local function SIK()if Ic then return end Ic=task.spawn(function()
-while Rn and G.Parent do
-if C.En and not C.Pa and C.IK then
-local nw=tick()
-local c=L.Character local mr=c and(c:FindFirstChild("HumanoidRootPart")or c:FindFirstChild("Torso"))
-if mr then local mp=mr.Position local ir=0
-local function w(n,d)if d>5 then return end
-for _,o in ipairs(n:GetChildren())do
-if o:IsA("Model")then
-local h=o:FindFirstChildOfClass("Humanoid")local hr=o:FindFirstChild("HumanoidRootPart")
-if h and hr and h.Health>0 and not P:GetPlayerFromCharacter(o)then
-local dd=(mp-hr.Position).Magnitude
-if dd<=C.IKRad then ir=ir+1 CK(o,nw,dd)end end
-elseif o:IsA("Folder")or o:IsA("Configuration")then w(o,d+1)end end end
-w(workspace,0)
-IK2.Text=string.format("Raio:%dm NPCs:%d",C.IKRad,ir)end end
-task.wait(C.IKR)end end)end
-local function TIK()if Ic then pcall(function()task.cancel(Ic)end)Ic=nil end end
-local function CKD()
-local nw=tick()
-for _,e in ipairs(Ca)do local m=e.M
-if m and m.Parent then
-local hr=m:FindFirstChild("HumanoidRootPart")local h=m:FindFirstChildOfClass("Humanoid")
-if hr and h and h.Health>0 then
-local s=Tr[m]
-if not s then Tr[m]={LP=hr.Position,LC=nw,FS=nil} else
-local dd=(hr.Position-s.LP).Magnitude local dt=nw-s.LC
-if dd>=25 and dt<=.8 then if m==CT then Ig[m]=nw+C.RetCo CT=nil CTR=nil end end
-local v=hr.AssemblyLinearVelocity.Magnitude local onF=h.FloorMaterial~=Enum.Material.Air
-if onF and v<C.KDV then
-if not s.FS then s.FS=nw end
-if nw-s.FS>4 then if m==CT then Ig[m]=nw+C.RetCo CT=nil CTR=nil end end
-else s.FS=nil end s.LP=hr.Position s.LC=nw end end end end
-for m,_ in pairs(Ig)do if not m.Parent then Ig[m]=nil end end
-for m,_ in pairs(Tr)do if not m.Parent then Tr[m]=nil end end
-for m,_ in pairs(IKS)do if not m.Parent then IKS[m]=nil end end end
-local function SF(tr)
-local pos=(tr.CFrame*CFrame.new(Vector3.new(C.O,C.H,0))).Position
-return CFrame.lookAt(pos,tr.Position)end
-local function SH()if Hc then return end
-Hc=RS.Heartbeat:Connect(function()
-if not Rn or not C.En or C.Pa then return end
-local c=L.Character local r=c and c:FindFirstChild("HumanoidRootPart")
-if not r or not CTR or not CTR.Parent then return end
-r.CFrame=SF(CTR)end)end
-local function TH()if Hc then Hc:Disconnect()Hc=nil end end
-local function RF()local nw=tick()local dt=nw-LR
-if dt<.03 then return end LR=nw
-RB=math.min(C.MaxR,RB+dt*C.MaxR)CBk=math.min(C.MaxC,CBk+dt*C.MaxC)end
-local function TR()RF()if RB>=1 then RB=RB-1 return true end return false end
-local function TC()RF()if CBk>=1 then CBk=CBk-1 return true end return false end
-local function CK1()pcall(function()V:SendMouseButtonEvent(0,0,0,true,game,0)V:SendMouseButtonEvent(0,0,0,false,game,0)end)end
-local function FR(r,n,t)if not r.Parent then return end
-pcall(function()
-if r:IsA("RemoteEvent")then r:FireServer(n,t.Position)
-elseif r:IsA("RemoteFunction")then r:InvokeServer(n,t.Position)end end)end
-local function SA()if Ac then return end Ac=task.spawn(function()
-while Rn and G.Parent do
-if C.En and not C.Pa and CT and CTR and CTR.Parent then
-local c=L.Character local r=c and c:FindFirstChild("HumanoidRootPart")
-if r then
-r.CFrame=SF(CTR)
-for _=1,C.ClickMult do if not TC()then break end CK1()end
-if C.RA and #AR>0 then
-for _=1,C.Burst do if not TR()then break end
-if RI>#AR then RI=1 end FR(AR[RI],CT,CTR)RI=RI+1 end end
-local t=c:FindFirstChildOfClass("Tool")
-if t then for _=1,C.ClickMult do pcall(function()t:Activate()end)end end end end
-task.wait(C.Tick)end end)end
-local function TA()if Ac then pcall(function()task.cancel(Ac)end)Ac=nil end end
-local function PK(k)pcall(function()V:SendKeyEvent(true,k,false,game)V:SendKeyEvent(false,k,false,game)end)end
-local SI=1
-local function DS()if not C.En or C.Pa or not C.Sk then return end
-if #C.K>0 then local k=C.K[SI]if k then PK(k)end SI=SI+1 if SI>#C.K then SI=1 end end
-if #SR>0 and CT then for i=1,C.SkB do
-if not C.En or not C.Sk then return end
-local r=SR[(i%#SR)+1]
-if r and r.Parent then pcall(function()
-if r:IsA("RemoteEvent")then r:FireServer(CT,CTR and CTR.Position)
-elseif r:IsA("RemoteFunction")then r:InvokeServer(CT,CTR and CTR.Position)end end)end end end end
+    oldIndex = hookmetamethod(game, "__index", function(self, key)
+        if self == Mouse and (AutoShoot_TargetEnemy or AimbotSkills_TargetEnemy) then
+            local target = AutoShoot_TargetEnemy or AimbotSkills_TargetEnemy
+            if key == "Hit" then
+                return CFrame.new(target.Position)
+            elseif key == "Target" then
+                return target
+            elseif key == "UnitRay" then
+                local origin = Camera.CFrame.Position
+                local direction = (target.Position - origin).Unit
+                return Ray.new(origin, direction)
+            end
+        end
+        return oldIndex(self, key)
+    end)
+
+    oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+        local method = getnamecallmethod()
+        if (AutoShoot_TargetEnemy or AimbotSkills_TargetEnemy) and (method == "FireServer" or method == "InvokeServer") then
+            local target = AutoShoot_TargetEnemy or AimbotSkills_TargetEnemy
+            local args = {...}
+            local modified = false
+            for i, v in pairs(args) do
+                if typeof(v) == "CFrame" then
+                    args[i] = CFrame.new(target.Position)
+                    modified = true
+                elseif typeof(v) == "Vector3" then
+                    args[i] = target.Position
+                    modified = true
+                end
+            end
+            if modified then
+                return oldNamecall(self, table.unpack(args))
+            end
+        end
+        return oldNamecall(self, ...)
+    end)
+end)
+
+-- ==================== CONFIGS ====================
+local ESP = {
+    Enabled=SavedConfig.ESP_Enabled, TeamCheck=SavedConfig.ESP_TeamCheck,
+    MaxDistance=SavedConfig.ESP_MaxDistance,
+    BoxColor=Color3.fromRGB(SavedConfig.ESP_BoxColor.R, SavedConfig.ESP_BoxColor.G, SavedConfig.ESP_BoxColor.B),
+    TextColor=Color3.fromRGB(SavedConfig.ESP_TextColor.R, SavedConfig.ESP_TextColor.G, SavedConfig.ESP_TextColor.B),
+    TextSize=SavedConfig.ESP_TextSize, Boxes=SavedConfig.ESP_Boxes, Names=SavedConfig.ESP_Names,
+    Distances=SavedConfig.ESP_Distances, Tracers=SavedConfig.ESP_Tracers, HealthBar=SavedConfig.ESP_HealthBar
+}
+
+local AimAssist = {
+    Enabled=SavedConfig.AimAssist_Enabled, AlwaysOn=SavedConfig.AimAssist_AlwaysOn,
+    ShootToActivate=SavedConfig.AimAssist_ShootToActivate, TeamCheck=SavedConfig.AimAssist_TeamCheck,
+    Smoothness=SavedConfig.AimAssist_Smoothness, SnapSmoothness=SavedConfig.AimAssist_SnapSmoothness,
+    FOV=SavedConfig.AimAssist_FOV, MaxDistance=SavedConfig.AimAssist_MaxDistance,
+    TargetPart=SavedConfig.AimAssist_TargetPart, MultiPart=SavedConfig.AimAssist_MultiPart,
+    PriorityParts={"Head","Torso","HumanoidRootPart"}, PartSwitchInterval=0.5,
+    WallCheck=SavedConfig.AimAssist_WallCheck, MagnetMode=SavedConfig.AimAssist_MagnetMode,
+    LockTarget=SavedConfig.AimAssist_LockTarget,
+    PriorityMode=(SavedConfig.AimAssist_PriorityMode=="Distance" and "Distance" or "FOV"),
+    LowestHealthPriority=SavedConfig.AimAssist_LowestHealthPriority==true,
+    AimReference=(SavedConfig.AimAssist_AimReference=="Cursor" and "Cursor" or "Centro da tela"),
+    MaxFOVForDistance=SavedConfig.AimAssist_MaxFOVForDistance,
+    VisibilityCheck=SavedConfig.AimAssist_VisibilityCheck, SelectedPlayerName="Automático",
+    CustomAimActive=SavedConfig.AimAssist_CustomAimActive or false,
+    CustomAimPos=Vector2.new(SavedConfig.AimAssist_CustomAimX or 0, SavedConfig.AimAssist_CustomAimY or 0),
+    FOVShape=SavedConfig.AimAssist_FOVShape or "Circulo",
+    FOVAspect=SavedConfig.AimAssist_FOVAspect or "16:9",
+    FOVCustomW=SavedConfig.AimAssist_FOVCustomW or 1024,
+    FOVCustomH=SavedConfig.AimAssist_FOVCustomH or 768,
+    HitboxEnabled=SavedConfig.AimAssist_HitboxEnabled or false,
+    HitboxSize=SavedConfig.AimAssist_HitboxSize or 15,
+}
+
+local Teleport = {
+    ClickEnabled=SavedConfig.Teleport_ClickEnabled or false,
+    AutoAttackEnabled=SavedConfig.Teleport_AutoAttackEnabled or false,
+    AutoAttackRange=SavedConfig.Teleport_AutoAttackRange or 100,
+    AutoAttackSpeed=SavedConfig.Teleport_AutoAttackSpeed or 0.05,
+    PullEnabled=SavedConfig.Teleport_PullEnabled or false,
+    PullTarget=SavedConfig.Teleport_PullTarget or "Nenhum",
+}
+
+local FOVGeometry = {}
+function FOVGeometry:GetAspectRatio()
+    if AimAssist.FOVShape == "Circulo" then return 1 end
+    local w, h = 16, 9
+    if AimAssist.FOVAspect == "Personalizado" then
+        w = math.max(1, tonumber(AimAssist.FOVCustomW) or 1024)
+        h = math.max(1, tonumber(AimAssist.FOVCustomH) or 768)
+    else
+        local a, b = tostring(AimAssist.FOVAspect):match("(%d+):(%d+)")
+        if a and b then w, h = tonumber(a), tonumber(b) end
+    end
+    return h / w
+end
+function FOVGeometry:GetSize(r)
+    if AimAssist.FOVShape == "Circulo" then return r*2, r*2, false end
+    return r*2, r*2*self:GetAspectRatio(), true
+end
+function FOVGeometry:Contains(c, x, y, r)
+    local dx, dy = x-c.X, y-c.Y
+    if AimAssist.FOVShape == "Circulo" then return (dx*dx+dy*dy) <= r*r end
+    return math.abs(dx) <= r and math.abs(dy) <= r*self:GetAspectRatio()
+end
+function FOVGeometry:NormalizedDistance(c, x, y, r)
+    local dx, dy = x-c.X, y-c.Y
+    if AimAssist.FOVShape == "Circulo" then return math.sqrt(dx*dx+dy*dy)/math.max(r,0.001) end
+    local hh = r*self:GetAspectRatio()
+    return math.max(math.abs(dx)/math.max(r,0.001), math.abs(dy)/math.max(hh,0.001))
+end
+
+local Movement = {
+    Enabled=SavedConfig.Movement_Enabled, SpeedEnabled=SavedConfig.Movement_SpeedEnabled,
+    SpeedValue=SavedConfig.Movement_SpeedValue, JumpEnabled=SavedConfig.Movement_JumpEnabled,
+    JumpValue=SavedConfig.Movement_JumpValue, FlyEnabled=SavedConfig.Movement_FlyEnabled,
+    FlySpeed=SavedConfig.Movement_FlySpeed, NoClip=SavedConfig.Movement_NoClip,
+    InfiniteJump=SavedConfig.Movement_InfiniteJump, DashEnabled=SavedConfig.Movement_DashEnabled or false,
+    DashSpeed=SavedConfig.Movement_DashSpeed or 150, DashKey=SavedConfig.Movement_DashKey or "G",
+    SpinEnabled=SavedConfig.Movement_SpinEnabled or false, SpinSpeed=SavedConfig.Movement_SpinSpeed or 10,
+    TiltX=SavedConfig.Movement_TiltX or 0, TiltY=SavedConfig.Movement_TiltY or 0, TiltZ=SavedConfig.Movement_TiltZ or 0,
+}
+
+local Skills = {
+    NoCooldownEnabled=false, CooldownInterval=SavedConfig.Skills_CooldownInterval or 0.15,
+    SkillKeysStr=SavedConfig.Skills_SkillKeys or "Z,X,C,V,F",
+    PerSkillDelay=SavedConfig.Skills_PerSkillDelay or 0.05,
+    LoopThread=nil, LoopRunning=false,
+}
+local Performance = {
+    InstantSkillActive=SavedConfig.Performance_InstantSkill or false,
+    NoAnimActive=SavedConfig.Performance_NoAnim or false,
+    AntiCamActive=SavedConfig.Performance_AntiCam or false,
+    CleanLoopThread=nil,
+}
+local Desempenho = {
+    FogDisabled=SavedConfig.Performance_FogDisabled or false,
+    OriginalFogEnd=Lighting.FogEnd, OriginalFogStart=Lighting.FogStart,
+    OriginalFogColor=Lighting.FogColor, OriginalAtmospheres={},
+    GraphicsMode=SavedConfig.Performance_GraphicsMode or false,
+    OriginalGlobalShadows=Lighting.GlobalShadows, OriginalTerrainDecoration=nil,
+    OriginalPostEffects={},
+}
+
+local function SaveAtmosphere(a)
+    if not Desempenho.OriginalAtmospheres[a] then
+        Desempenho.OriginalAtmospheres[a] = {Density=a.Density, Haze=a.Haze, Glare=a.Glare, Color=a.Color, Decay=a.Decay, Offset=a.Offset}
+    end
+end
+local function ApplyFog(d)
+    Desempenho.FogDisabled = d
+    if d then
+        Lighting.FogStart = 0; Lighting.FogEnd = 1000000
+        for _, o in ipairs(Lighting:GetDescendants()) do
+            if o:IsA("Atmosphere") then SaveAtmosphere(o); o.Density=0; o.Haze=0; o.Glare=0 end
+        end
+    else
+        Lighting.FogStart=Desempenho.OriginalFogStart; Lighting.FogEnd=Desempenho.OriginalFogEnd
+        Lighting.FogColor=Desempenho.OriginalFogColor
+        for a, o in pairs(Desempenho.OriginalAtmospheres) do
+            if a and a.Parent then a.Density=o.Density; a.Haze=o.Haze; a.Glare=o.Glare; a.Color=o.Color; a.Decay=o.Decay; a.Offset=o.Offset end
+        end
+    end
+end
+Lighting.DescendantAdded:Connect(function(o)
+    if o:IsA("Atmosphere") and Desempenho.FogDisabled then SaveAtmosphere(o); o.Density=0; o.Haze=0; o.Glare=0 end
+end)
+if Desempenho.FogDisabled then task.defer(function() ApplyFog(true) end) end
+
+local function SavePostEffect(e)
+    if not Desempenho.OriginalPostEffects[e] then
+        local ok, en = pcall(function() return e.Enabled end)
+        if ok then Desempenho.OriginalPostEffects[e] = en end
+    end
+end
+local function ApplyGraphicsMode(en)
+    Desempenho.GraphicsMode = en
+    if Desempenho.OriginalTerrainDecoration == nil then
+        pcall(function() Desempenho.OriginalTerrainDecoration = Workspace.Terrain.Decoration end)
+    end
+    if en then
+        pcall(function() Lighting.GlobalShadows = false end)
+        pcall(function() Workspace.Terrain.Decoration = false end)
+        for _, o in ipairs(Lighting:GetDescendants()) do
+            if o:IsA("PostEffect") then SavePostEffect(o); pcall(function() o.Enabled=false end) end
+        end
+    else
+        pcall(function() Lighting.GlobalShadows = Desempenho.OriginalGlobalShadows end)
+        if Desempenho.OriginalTerrainDecoration ~= nil then
+            pcall(function() Workspace.Terrain.Decoration = Desempenho.OriginalTerrainDecoration end)
+        end
+        for e, we in pairs(Desempenho.OriginalPostEffects) do
+            if e and e.Parent then pcall(function() e.Enabled=we end) end
+        end
+    end
+end
+Lighting.DescendantAdded:Connect(function(o)
+    if Desempenho.GraphicsMode and o:IsA("PostEffect") then SavePostEffect(o); pcall(function() o.Enabled=false end) end
+end)
+if Desempenho.GraphicsMode then task.defer(function() ApplyGraphicsMode(true) end) end
+
+local DigitMap = {
+    ["1"]=Enum.KeyCode.One,["2"]=Enum.KeyCode.Two,["3"]=Enum.KeyCode.Three,
+    ["4"]=Enum.KeyCode.Four,["5"]=Enum.KeyCode.Five,["6"]=Enum.KeyCode.Six,
+    ["7"]=Enum.KeyCode.Seven,["8"]=Enum.KeyCode.Eight,["9"]=Enum.KeyCode.Nine,["0"]=Enum.KeyCode.Zero,
+}
+local function ParseSkillKeys(str, gd)
+    local e = {}
+    for t in string.gmatch(str, "[^,%s]+") do
+        local kp, dp = t:match("([^:]+):?([^:]*)")
+        if kp and kp ~= "" then
+            local up = string.upper(kp)
+            local kc = DigitMap[up] or Enum.KeyCode[up]
+            if kc then
+                local d = tonumber(dp) or gd or 0.05
+                if d < 0.01 then d = 0.01 end
+                table.insert(e, {keyCode=kc, delay=d})
+            end
+        end
+    end
+    return e
+end
+local function SpamAllSkills()
+    if not Skills.NoCooldownEnabled or not Skills.LoopRunning then return end
+    for _, e in ipairs(ParseSkillKeys(Skills.SkillKeysStr, Skills.PerSkillDelay)) do
+        if not Skills.NoCooldownEnabled then return end
+        pcall(function()
+            VirtualInputManager:SendKeyEvent(true, e.keyCode, false, game)
+            task.wait(e.delay)
+            VirtualInputManager:SendKeyEvent(false, e.keyCode, false, game)
+        end)
+        task.wait(e.delay)
+    end
+end
+local function StartNoCooldownLoop()
+    if Skills.LoopThread then pcall(function() task.cancel(Skills.LoopThread) end); Skills.LoopThread=nil end
+    Skills.LoopRunning = true
+    Skills.LoopThread = task.spawn(function()
+        while Skills.NoCooldownEnabled and Skills.LoopRunning do
+            pcall(SpamAllSkills)
+            task.wait(math.max(0.05, Skills.CooldownInterval))
+        end
+        Skills.LoopRunning = false
+        Skills.LoopThread = nil
+    end)
+end
+local function StopNoCooldownLoop()
+    Skills.NoCooldownEnabled = false
+    Skills.LoopRunning = false
+    if Skills.LoopThread then pcall(function() task.cancel(Skills.LoopThread) end); Skills.LoopThread=nil end
+end
+local function SetNoCooldownState(en)
+    Skills.NoCooldownEnabled = en
+    if en then StartNoCooldownLoop() else StopNoCooldownLoop() end
+    return en
+end
+
+local Hitboxes = {}
+local AttackThread = nil
+local function UpdateHitboxes()
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                if AimAssist.HitboxEnabled then
+                    if not Hitboxes[p] then
+                        local b = Instance.new("Part")
+                        b.Name="MokuroHitbox"; b.Size=Vector3.new(AimAssist.HitboxSize,AimAssist.HitboxSize,AimAssist.HitboxSize)
+                        b.Transparency=0.7; b.Color=Color3.fromRGB(255,0,0); b.Material=Enum.Material.Neon
+                        b.CanCollide=false; b.Massless=true; b.Anchored=true; b.Parent=Workspace
+                        Hitboxes[p]=b
+                    end
+                    Hitboxes[p].Size = Vector3.new(AimAssist.HitboxSize,AimAssist.HitboxSize,AimAssist.HitboxSize)
+                    Hitboxes[p].CFrame = hrp.CFrame
+                elseif Hitboxes[p] then
+                    Hitboxes[p]:Destroy(); Hitboxes[p]=nil
+                end
+            end
+        end
+    end
+    for p, b in pairs(Hitboxes) do
+        if not p.Parent or not p.Character then b:Destroy(); Hitboxes[p]=nil end
+    end
+end
+
+local function DoClickTP()
+    if not Teleport.ClickEnabled then return end
+    if (tick() - AutoShoot_LastSimClickTime) < AutoShoot_SimClickWindow then return end
+    local char = LocalPlayer.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local mp = UserInputService:GetMouseLocation()
+    local ray = Camera:ViewportPointToRay(mp.X, mp.Y)
+    local rp = RaycastParams.new()
+    rp.FilterDescendantsInstances = {char, Camera}
+    rp.FilterType = Enum.RaycastFilterType.Exclude
+    local res = Workspace:Raycast(ray.Origin, ray.Direction*5000, rp)
+    if res then
+        local hit = res.Instance
+        local mod = hit:FindFirstAncestorOfClass("Model")
+        if mod and mod:FindFirstChildOfClass("Humanoid") then
+            hrp.CFrame = CFrame.new(hit.Position + Vector3.new(0,3,0))
+        else
+            hrp.CFrame = CFrame.new(res.Position + Vector3.new(0,3,0))
+        end
+    end
+end
+Mouse.Button1Down:Connect(function() pcall(DoClickTP) end)
+
+local function RunAutoAttack()
+    if AttackThread then return end
+    AttackThread = task.spawn(function()
+        while Teleport.AutoAttackEnabled do
+            local myChar = LocalPlayer.Character
+            if myChar then
+                local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+                local myHum = myChar:FindFirstChildOfClass("Humanoid")
+                if myHRP and myHum and myHum.Health > 0 then
+                    local best, bd = nil, Teleport.AutoAttackRange
+                    for _, p in ipairs(Players:GetPlayers()) do
+                        if p ~= LocalPlayer and p.Character and not IsTeammate(p) then
+                            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+                            if hrp and hum and hum.Health > 0 then
+                                local d = (myHRP.Position - hrp.Position).Magnitude
+                                if d < bd then bd = d; best = hrp end
+                            end
+                        end
+                    end
+                    if best then
+                        local orig = myHRP.CFrame
+                        local tgt = best.CFrame * CFrame.new(0,0,2)
+                        local ti = TweenInfo.new(Teleport.AutoAttackSpeed, Enum.EasingStyle.Linear)
+                        local tw = TweenService:Create(myHRP, ti, {CFrame=tgt})
+                        tw:Play(); tw.Completed:Wait()
+                        VirtualInputManager:SendMouseButtonEvent(0,0,0,true,game,0)
+                        task.wait(0.01)
+                        VirtualInputManager:SendMouseButtonEvent(0,0,0,false,game,0)
+                        local tb = TweenService:Create(myHRP, ti, {CFrame=orig})
+                        tb:Play(); tb.Completed:Wait()
+                    end
+                end
+            end
+            task.wait(0.1)
+        end
+        AttackThread = nil
+    end)
+end
+
+local PullThread = nil
+local PulledPlayers = {}
+local function ClearPulledPlayer(plr)
+    if PulledPlayers[plr] then
+        pcall(function()
+            local char = plr.Character
+            if char then
+                local hrp = char:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    local align = hrp:FindFirstChild("MokuroPullAlign")
+                    if align then align:Destroy() end
+                    local gyro = hrp:FindFirstChild("MokuroPullGyro")
+                    if gyro then gyro:Destroy() end
+                    pcall(function() hrp:SetNetworkOwner(nil) end)
+                end
+            end
+        end)
+        PulledPlayers[plr] = nil
+    end
+end
+
+local function RunPullPlayers()
+    if PullThread then return end
+    PullThread = task.spawn(function()
+        while Teleport.PullEnabled do
+            local myChar = LocalPlayer.Character
+            local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+            
+            if not Teleport.PullEnabled then
+                for plr, _ in pairs(PulledPlayers) do ClearPulledPlayer(plr) end
+                break
+            end
+
+            if myHRP then
+                if Teleport.PullTarget ~= "Nenhum" and Teleport.PullTarget ~= "" then
+                    local targetPlayer = Players:FindFirstChild(Teleport.PullTarget)
+                    
+                    if targetPlayer and targetPlayer.Character then
+                        local hrp = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
+                        local hum = targetPlayer.Character:FindFirstChildOfClass("Humanoid")
+                        
+                        if hrp and hum and hum.Health > 0 then
+                            PulledPlayers[targetPlayer] = true
+                            pcall(function() hrp:SetNetworkOwner(LocalPlayer) end)
+                            
+                            local align = hrp:FindFirstChild("MokuroPullAlign")
+                            if not align then
+                                align = Instance.new("AlignPosition")
+                                align.Name = "MokuroPullAlign"
+                                align.Mode = Enum.PositionAlignmentMode.OneAttachment
+                                local att = hrp:FindFirstChild("RootAttachment")
+                                if not att then
+                                    att = Instance.new("Attachment")
+                                    att.Name = "RootAttachment"
+                                    att.Parent = hrp
+                                end
+                                align.Attachment0 = att
+                                align.MaxForce = 9999999
+                                align.Responsiveness = 200
+                                align.Position = myHRP.CFrame * CFrame.new(0, 0, -3).Position
+                                align.Parent = hrp
+                            else
+                                align.Position = myHRP.CFrame * CFrame.new(0, 0, -3).Position
+                            end
+                            
+                            local gyro = hrp:FindFirstChild("MokuroPullGyro")
+                            if not gyro then
+                                gyro = Instance.new("AlignOrientation")
+                                gyro.Name = "MokuroPullGyro"
+                                gyro.Mode = Enum.OrientationAlignmentMode.OneAttachment
+                                gyro.Attachment0 = align.Attachment0
+                                gyro.MaxTorque = 9999999
+                                gyro.Responsiveness = 200
+                                gyro.Parent = hrp
+                            end
+                            gyro.CFrame = myHRP.CFrame
+                        end
+                    end
+                end
+            end
+            task.wait(0.1)
+        end
+        PullThread = nil
+    end)
+end
+
+-- ==================== AUTO SHOOT LOGIC ====================
+local function AutoShoot_GetNearestTarget()
+    local myChar = LocalPlayer.Character
+    if not myChar then return nil end
+    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+    if not myHRP then return nil end
+    
+    local closest = nil
+    local minDist = AutoShoot.Range
+    
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+            if hrp and hum and hum.Health > 0 then
+                local dist = (myHRP.Position - hrp.Position).Magnitude
+                if dist < minDist then
+                    minDist = dist
+                    closest = hrp
+                end
+            end
+        end
+    end
+    return closest
+end
+
+local function AutoShoot_Stop()
+    AutoShoot_IsShooting = false
+    AutoShoot_TargetEnemy = nil
+    if AutoShoot_Thread then
+        pcall(function() task.cancel(AutoShoot_Thread) end)
+        AutoShoot_Thread = nil
+    end
+end
+
+local function AutoShoot_Start(tool)
+    if AutoShoot_IsShooting then return end
+    AutoShoot_IsShooting = true
+    
+    AutoShoot_Thread = task.spawn(function()
+        while AutoShoot_IsShooting and AutoShoot.Enabled and AutoShoot_CurrentTool == tool do
+            local target = AutoShoot_GetNearestTarget()
+            if target then
+                AutoShoot_TargetEnemy = target
+                
+                local vp = Camera.ViewportSize
+                local cx = math.floor(vp.X / 2)
+                local cy = math.floor(vp.Y / 2)
+                
+                AutoShoot_LastSimClickTime = tick()
+                pcall(function()
+                    VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, true, game, 0)
+                end)
+                
+                task.wait(AutoShoot.ChargeTime)
+                
+                pcall(function()
+                    VirtualInputManager:SendMouseButtonEvent(cx, cy, 0, false, game, 0)
+                end)
+                
+                AutoShoot_LastSimClickTime = tick()
+                
+                pcall(function()
+                    tool:Activate()
+                end)
+                
+                AutoShoot_TargetEnemy = nil
+            end
+            task.wait(AutoShoot.Delay)
+        end
+        AutoShoot_IsShooting = false
+        AutoShoot_TargetEnemy = nil
+    end)
+end
+
+local function AutoShoot_OnCharacterAdded(char)
+    for _, c in ipairs(AutoShoot_CharConns) do pcall(function() c:Disconnect() end) end
+    AutoShoot_CharConns = {}
+    AutoShoot_CurrentTool = nil
+    AutoShoot_Stop()
+    
+    table.insert(AutoShoot_CharConns, char.ChildAdded:Connect(function(child)
+        if child:IsA("Tool") then
+            AutoShoot_CurrentTool = child
+            if AutoShoot.Enabled and AutoShoot.SelectedTools[child.Name] then
+                AutoShoot_Start(child)
+            end
+        end
+    end))
+    
+    table.insert(AutoShoot_CharConns, char.ChildRemoved:Connect(function(child)
+        if child:IsA("Tool") then
+            if AutoShoot_CurrentTool == child then
+                AutoShoot_CurrentTool = nil
+                AutoShoot_Stop()
+            end
+        end
+    end))
+end
+
+if LocalPlayer.Character then AutoShoot_OnCharacterAdded(LocalPlayer.Character) end
+LocalPlayer.CharacterAdded:Connect(AutoShoot_OnCharacterAdded)
+
+-- ==================== AIMBOT SKILLS LOGIC ====================
+local function AimbotSkills_GetNearestTarget()
+    local myChar = LocalPlayer.Character
+    if not myChar then return nil end
+    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
+    if not myHRP then return nil end
+
+    local closest = nil
+    local minDist = AimbotSkills.Range
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+            local hum = p.Character:FindFirstChildOfClass("Humanoid")
+            if hrp and hum and hum.Health > 0 then
+                local dist = (myHRP.Position - hrp.Position).Magnitude
+                if dist < minDist then
+                    minDist = dist
+                    closest = hrp
+                end
+            end
+        end
+    end
+
+    local enemies = Workspace:FindFirstChild("Enemies")
+    if enemies then
+        for _, mob in ipairs(enemies:GetChildren()) do
+            local hrp = mob:FindFirstChild("HumanoidRootPart")
+            local hum = mob:FindFirstChildOfClass("Humanoid")
+            if hrp and hum and hum.Health > 0 then
+                local dist = (myHRP.Position - hrp.Position).Magnitude
+                if dist < minDist then
+                    minDist = dist
+                    closest = hrp
+                end
+            end
+        end
+    end
+
+    return closest
+end
+
+local function AimbotSkills_Stop()
+    AimbotSkills_IsRunning = false
+    AimbotSkills_TargetEnemy = nil
+    if AimbotSkills_Thread then
+        pcall(function() task.cancel(AimbotSkills_Thread) end)
+        AimbotSkills_Thread = nil
+    end
+end
+
+local function AimbotSkills_Start()
+    if AimbotSkills_IsRunning then return end
+    AimbotSkills_IsRunning = true
+
+    AimbotSkills_Thread = task.spawn(function()
+        while AimbotSkills_IsRunning and AimbotSkills.Enabled do
+            local target = AimbotSkills_GetNearestTarget()
+            if target then
+                AimbotSkills_TargetEnemy = target
+                
+                local keyMap = {
+                    Z = Enum.KeyCode.Z,
+                    X = Enum.KeyCode.X,
+                    C = Enum.KeyCode.C,
+                    V = Enum.KeyCode.V,
+                    F = Enum.KeyCode.F
+                }
+
+                for skill, enabled in pairs(AimbotSkills.Skills) do
+                    if enabled and AimbotSkills_TargetEnemy then
+                        pcall(function()
+                            VirtualInputManager:SendKeyEvent(true, keyMap[skill], false, game)
+                            task.wait(0.05)
+                            VirtualInputManager:SendKeyEvent(false, keyMap[skill], false, game)
+                        end)
+                        task.wait(AimbotSkills.Delay)
+                    end
+                end
+                
+                AimbotSkills_TargetEnemy = nil
+            end
+            task.wait(0.1)
+        end
+        AimbotSkills_IsRunning = false
+        AimbotSkills_TargetEnemy = nil
+    end)
+end
+
+-- ==================== CONTROL VARS ====================
+local ESPObjects = {}
+local CurrentTarget, LockedTarget = nil, nil
+local FOV_Circle, FOV_Rect = nil, nil
+local Connection = nil
+local IsShooting = false
+local LastClickTime = 0
+local ScreenGui, MainFrame = nil, nil
+local CurrentTab = "Aim Assist"
+local CurrentPartIndex = 1
+local LastPartSwitch = tick()
+local FlyConnection, DashConnection, SpinConnection = nil, nil, nil
+local OriginalWalkSpeed, OriginalJumpPower = 16, 50
+local ShortcutBindings = {}
+local IsMinimized = false
+local OriginalMainFrameSize = UDim2.new(0,700,0,450)
+local OriginalMainFramePos = UDim2.new(0.5,-350,0.5,-225)
+local DragConnection = nil
+local MinimizeConnection = nil
+
+local Colors = {
+    Background=Color3.fromRGB(15,15,15), Sidebar=Color3.fromRGB(10,10,10),
+    Accent=Color3.fromRGB(220,40,40), Text=Color3.fromRGB(240,240,240),
+    TextDark=Color3.fromRGB(150,150,150), ElementBg=Color3.fromRGB(25,25,25),
+    ToggleOff=Color3.fromRGB(60,60,60), ToggleOn=Color3.fromRGB(220,40,40),
+    Success=Color3.fromRGB(50,200,50), Warning=Color3.fromRGB(255,200,0),
+}
+local UIRefs = {Toggles={}, Sliders={}, Dropdowns={}, Actions={}}
+
+local function CreateCorner(p, r)
+    local c = Instance.new("UICorner"); c.CornerRadius = r or UDim.new(0,6); c.Parent = p; return c
+end
+local function IsTeammate(p)
+    if not p then return false end
+    if p.Team and LocalPlayer.Team and p.Team == LocalPlayer.Team then return true end
+    if p.TeamColor and LocalPlayer.TeamColor and p.TeamColor == LocalPlayer.TeamColor then return true end
+    return false
+end
+local function IsVisible(pos)
+    if not AimAssist.WallCheck then return true end
+    if not LocalPlayer.Character then return false end
+    local ok, r = pcall(function()
+        local o = Camera.CFrame.Position
+        local d = (pos - o)
+        local rp = RaycastParams.new()
+        rp.FilterDescendantsInstances = {LocalPlayer.Character, Camera}
+        rp.FilterType = Enum.RaycastFilterType.Blacklist
+        return Workspace:Raycast(o, d, rp) == nil
+    end)
+    return ok and r or true
+end
+local function GetPartFromCharacter(c, n)
+    if not c then return nil end
+    local p = c:FindFirstChild(n)
+    if p then return p end
+    if n == "Torso" then return c:FindFirstChild("UpperTorso") or c:FindFirstChild("LowerTorso") end
+    return nil
+end
+local function GetTargetPart(c)
+    if not c then return nil end
+    if AimAssist.MultiPart then
+        if tick()-LastPartSwitch > AimAssist.PartSwitchInterval then
+            CurrentPartIndex = CurrentPartIndex + 1
+            if CurrentPartIndex > #AimAssist.PriorityParts then CurrentPartIndex = 1 end
+            LastPartSwitch = tick()
+        end
+        local pn = AimAssist.PriorityParts[CurrentPartIndex]
+        local p = GetPartFromCharacter(c, pn)
+        if p then return p end
+        for _, n in ipairs(AimAssist.PriorityParts) do
+            p = GetPartFromCharacter(c, n)
+            if p then return p end
+        end
+    else
+        return GetPartFromCharacter(c, AimAssist.TargetPart)
+    end
+    return nil
+end
+local function GetAimReferencePoint()
+    if AimAssist.CustomAimActive then return AimAssist.CustomAimPos end
+    if AimAssist.AimReference == "Cursor" then
+        local mp = UserInputService:GetMouseLocation()
+        local ti = GuiService:GetGuiInset()
+        return Vector2.new(mp.X-ti.X, mp.Y-ti.Y)
+    end
+    return Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2)
+end
+local function FOVScore(x, y)
+    local c = GetAimReferencePoint()
+    local r = (AimAssist.PriorityMode=="Distance") and AimAssist.MaxFOVForDistance or AimAssist.FOV
+    return FOVGeometry:NormalizedDistance(c, x, y, r)
+end
+local function InFOV(x, y)
+    local c = GetAimReferencePoint()
+    local r = (AimAssist.PriorityMode=="Distance") and AimAssist.MaxFOVForDistance or AimAssist.FOV
+    return FOVGeometry:Contains(c, x, y, r)
+end
+local function GetClosestPlayerByDistance()
+    if not LocalPlayer.Character then return nil end
+    local mh = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    local mr = LocalPlayer.Character:FindFirstChild("HumanoidRootPart") or LocalPlayer.Character:FindFirstChild("Torso")
+    if not mh or not mr or mh.Health <= 0 then return nil end
+    local closest, shortest = nil, AimAssist.MaxDistance
+    if AimAssist.LockTarget and LockedTarget and LockedTarget.Character then
+        local tp = GetTargetPart(LockedTarget.Character)
+        local h = LockedTarget.Character:FindFirstChildOfClass("Humanoid")
+        if tp and h and h.Health > 0 then
+            local ok, sp, on = pcall(function() return Camera:WorldToViewportPoint(tp.Position) end)
+            if ok and on and InFOV(sp.X, sp.Y) then return LockedTarget end
+        end
+        LockedTarget = nil
+    end
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and not (AimAssist.TeamCheck and IsTeammate(p)) then
+            local c = p.Character
+            if c then
+                local h = c:FindFirstChildOfClass("Humanoid")
+                local tp = GetTargetPart(c)
+                if h and tp and h.Health > 0 then
+                    local d3 = (mr.Position - tp.Position).Magnitude
+                    if d3 <= AimAssist.MaxDistance then
+                        local ok, sp, on = pcall(function() return Camera:WorldToViewportPoint(tp.Position) end)
+                        if ok and on and InFOV(sp.X, sp.Y) and not (AimAssist.VisibilityCheck and not IsVisible(tp.Position)) then
+                            if d3 < shortest then shortest = d3; closest = p end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if AimAssist.LockTarget and closest then LockedTarget = closest end
+    return closest
+end
+local function GetClosestPlayerByFOV()
+    if not LocalPlayer.Character then return nil end
+    local mh = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    local mr = LocalPlayer.Character:FindFirstChild("HumanoidRootPart") or LocalPlayer.Character:FindFirstChild("Torso")
+    if not mh or not mr or mh.Health <= 0 then return nil end
+    local closest, shortest = nil, math.huge
+    if AimAssist.LockTarget and LockedTarget and LockedTarget.Character then
+        local tp = GetTargetPart(LockedTarget.Character)
+        local h = LockedTarget.Character:FindFirstChildOfClass("Humanoid")
+        if tp and h and h.Health > 0 then
+            local ok, sp, on = pcall(function() return Camera:WorldToViewportPoint(tp.Position) end)
+            if ok and on and InFOV(sp.X, sp.Y) then return LockedTarget end
+        end
+        LockedTarget = nil
+    end
+    for _, p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and not (AimAssist.TeamCheck and IsTeammate(p)) then
+            local c = p.Character
+            if c then
+                local h = c:FindFirstChildOfClass("Humanoid")
+                local tp = GetTargetPart(c)
+                if h and tp and h.Health > 0 then
+                    local d3 = (mr.Position - tp.Position).Magnitude
+                    if d3 <= AimAssist.MaxDistance then
+                        local ok, sp, on = pcall(function() return Camera:WorldToViewportPoint(tp.Position) end)
+                        if ok and on and not (AimAssist.VisibilityCheck and not IsVisible(tp.Position)) then
+                            if InFOV(sp.X, sp.Y) then
+                                local sc = FOVScore(sp.X, sp.Y)
+                                if sc < shortest then shortest = sc; closest = p end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if AimAssist.LockTarget and closest then LockedTarget = closest end
+    return closest
+end
+local function GetSelectedPlayer()
+    if not AimAssist.SelectedPlayerName or AimAssist.SelectedPlayerName == "Automático" then return nil, false end
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p.Name == AimAssist.SelectedPlayerName then
+            if p == LocalPlayer or (AimAssist.TeamCheck and IsTeammate(p)) then return nil, true end
+            local c = p.Character
+            local h = c and c:FindFirstChildOfClass("Humanoid")
+            local pt = c and GetTargetPart(c)
+            if not c or not h or h.Health <= 0 or not pt then return nil, true end
+            if LocalPlayer.Character then
+                local mr = LocalPlayer.Character:FindFirstChild("HumanoidRootPart") or LocalPlayer.Character:FindFirstChild("Torso")
+                if mr and (mr.Position - pt.Position).Magnitude > AimAssist.MaxDistance then return nil, true end
+            end
+            if AimAssist.VisibilityCheck and not IsVisible(pt.Position) then return nil, true end
+            return p, true
+        end
+    end
+    return nil, true
+end
+local function GetPlayerWithLowestHealth()
+    if not LocalPlayer.Character then return nil end
+    local mh = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    local mr = LocalPlayer.Character:FindFirstChild("HumanoidRootPart") or LocalPlayer.Character:FindFirstChild("Torso")
+    if not mh or not mr or mh.Health <= 0 then return nil end
+    local lowest, lr = nil, math.huge
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and not (AimAssist.TeamCheck and IsTeammate(p)) then
+            local c = p.Character
+            if c then
+                local h = c:FindFirstChildOfClass("Humanoid")
+                local tp = GetTargetPart(c)
+                if h and tp and h.Health > 0 and h.MaxHealth > 0 then
+                    local d3 = (mr.Position - tp.Position).Magnitude
+                    if d3 <= AimAssist.MaxDistance then
+                        local ok, sp, on = pcall(function() return Camera:WorldToViewportPoint(tp.Position) end)
+                        if ok and on and InFOV(sp.X, sp.Y) and not (AimAssist.VisibilityCheck and not IsVisible(tp.Position)) then
+                            local rt = h.Health / h.MaxHealth
+                            if rt < lr then lr = rt; lowest = p end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return lowest
+end
+local function GetClosestPlayer()
+    local sp, has = GetSelectedPlayer()
+    if has then return sp end
+    if AimAssist.LowestHealthPriority then LockedTarget = nil; return GetPlayerWithLowestHealth()
+    elseif AimAssist.PriorityMode == "Distance" then return GetClosestPlayerByDistance()
+    else return GetClosestPlayerByFOV() end
+end
+local function ApplyAimAssist()
+    local should = AimAssist.Enabled and (AimAssist.AlwaysOn or not AimAssist.ShootToActivate or IsShooting)
+    if not should then CurrentTarget = nil; LockedTarget = nil; return end
+    if not LocalPlayer.Character then return end
+    local mh = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+    if not mh or mh.Health <= 0 then return end
+    CurrentTarget = GetClosestPlayer()
+    if CurrentTarget and CurrentTarget.Character then
+        local tp = GetTargetPart(CurrentTarget.Character)
+        if tp then
+            local tpos = tp.Position
+            if tp.Name == "Head" then tpos = tpos + Vector3.new(0, 0.75, 0) end
+            local ccf = Camera.CFrame
+            local tcf
+            if AimAssist.AimReference == "Cursor" or AimAssist.CustomAimActive then
+                local ref = GetAimReferencePoint()
+                local ray = Camera:ScreenPointToRay(ref.X, ref.Y)
+                local dr = ray.Direction.Unit
+                local td = (tpos - ccf.Position).Unit
+                local dot = math.clamp(dr:Dot(td), -1, 1)
+                local ax = dr:Cross(td)
+                if ax.Magnitude > 1e-5 then
+                    local rd = CFrame.fromAxisAngle(ax.Unit, math.acos(dot))
+                    local cr = ccf - ccf.Position
+                    tcf = CFrame.new(ccf.Position) * rd * cr
+                else tcf = ccf end
+            else
+                tcf = CFrame.lookAt(ccf.Position, tpos)
+            end
+            local ok, sp = pcall(function() return Camera:WorldToViewportPoint(tpos) end)
+            if ok then
+                local ar = GetAimReferencePoint()
+                local dfc = (Vector2.new(sp.X, sp.Y) - ar).Magnitude
+                local sm
+                if dfc < 25 then sm = AimAssist.SnapSmoothness
+                elseif dfc < 80 then sm = 0.92
+                elseif AimAssist.MagnetMode then sm = 0.88
+                else sm = AimAssist.Smoothness end
+                Camera.CFrame = ccf:Lerp(tcf, sm)
+            end
+        end
+    else LockedTarget = nil end
+end
+local function UpdateFOVDrawing()
+    local c = GetAimReferencePoint()
+    local r = (AimAssist.PriorityMode=="Distance") and AimAssist.MaxFOVForDistance or AimAssist.FOV
+    local show = AimAssist.Enabled and (AimAssist.AlwaysOn or (IsShooting or not AimAssist.ShootToActivate))
+    local color, th
+    if CurrentTarget and IsShooting then color = Color3.fromRGB(255,50,50); th = 3
+    elseif CurrentTarget then color = Color3.fromRGB(255,200,50); th = 2.5
+    else color = (AimAssist.PriorityMode=="Distance") and Color3.fromRGB(0,200,255) or Color3.fromRGB(100,100,100); th = 1.5 end
+    if AimAssist.FOVShape ~= "Circulo" then
+        if FOV_Circle then FOV_Circle.Visible = false end
+        if not FOV_Rect then pcall(function() FOV_Rect = Drawing.new("Square"); FOV_Rect.Filled = false end) end
+        if FOV_Rect then
+            if not show then FOV_Rect.Visible = false; return end
+            local w, h = FOVGeometry:GetSize(r)
+            FOV_Rect.Size = Vector2.new(w, h)
+            FOV_Rect.Position = Vector2.new(c.X-w/2, c.Y-h/2)
+            FOV_Rect.Color = color; FOV_Rect.Thickness = th; FOV_Rect.Visible = true
+        end
+    else
+        if FOV_Rect then FOV_Rect.Visible = false end
+        if not FOV_Circle then pcall(function() FOV_Circle = Drawing.new("Circle"); FOV_Circle.Thickness = 2 end) end
+        if FOV_Circle then
+            FOV_Circle.Visible = show
+            FOV_Circle.Position = c
+            FOV_Circle.Radius = r
+            FOV_Circle.Color = color
+            FOV_Circle.Thickness = th
+        end
+    end
+end
+local function UpdateESP()
+    if not LocalPlayer.Character then return end
+    local mr = LocalPlayer.Character:FindFirstChild("HumanoidRootPart") or LocalPlayer.Character:FindFirstChild("Torso")
+    if not mr then return end
+    UpdateFOVDrawing()
+    for p, d in pairs(ESPObjects) do
+        pcall(function()
+            if not ESP.Enabled then for _, v in pairs(d) do if v then v.Visible = false end end; return end
+            local c = p.Character
+            if not c then for _, v in pairs(d) do if v then v.Visible = false end end; return end
+            if ESP.TeamCheck and IsTeammate(p) then for _, v in pairs(d) do if v then v.Visible = false end end; return end
+            local h = c:FindFirstChildOfClass("Humanoid")
+            local rp = c:FindFirstChild("HumanoidRootPart") or c:FindFirstChild("Torso")
+            if not h or not rp or h.Health <= 0 then for _, v in pairs(d) do if v then v.Visible = false end end; return end
+            local rpos, on = Camera:WorldToViewportPoint(rp.Position)
+            local dist = (mr.Position - rp.Position).Magnitude
+            if not on or dist > ESP.MaxDistance then for _, v in pairs(d) do if v then v.Visible = false end end; return end
+            local sz = math.clamp(2500/rpos.Z, 15, 180)
+            local w, ht = sz*0.65, sz*1.4
+            if ESP.Boxes and d.Box then
+                d.Box.Size = Vector2.new(w, ht)
+                d.Box.Position = Vector2.new(rpos.X-w/2, rpos.Y-ht/2)
+                d.Box.Visible = true
+                if p == CurrentTarget then
+                    if IsShooting then d.Box.Color = Color3.fromRGB(255,50,50); d.Box.Thickness = 3
+                    else d.Box.Color = AimAssist.MagnetMode and Color3.fromRGB(255,100,255) or Color3.fromRGB(255,200,50); d.Box.Thickness = 2.5 end
+                    d.Box.Filled = true; d.Box.Transparency = 0.25
+                else
+                    d.Box.Color = ESP.BoxColor; d.Box.Thickness = 2; d.Box.Filled = false; d.Box.Transparency = 1
+                end
+            elseif d.Box then d.Box.Visible = false end
+            if ESP.Tracers and d.Tracer then
+                d.Tracer.From = Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y)
+                d.Tracer.To = Vector2.new(rpos.X, rpos.Y+ht/2)
+                d.Tracer.Visible = true
+                d.Tracer.Color = (p == CurrentTarget) and Color3.fromRGB(255,200,50) or ESP.BoxColor
+            elseif d.Tracer then d.Tracer.Visible = false end
+            if ESP.Names and d.Name then
+                d.Name.Text = p.Name .. ((p == CurrentTarget) and (IsShooting and " [FIRING]" or " [TARGET]") or "")
+                d.Name.Position = Vector2.new(rpos.X, rpos.Y-ht/2-18)
+                d.Name.Visible = true
+                d.Name.Color = (p == CurrentTarget) and (IsShooting and Color3.fromRGB(255,50,50) or Color3.fromRGB(255,200,50)) or ESP.TextColor
+                d.Name.Size = (p == CurrentTarget) and 15 or ESP.TextSize
+            elseif d.Name then d.Name.Visible = false end
+            if ESP.Distances and d.Distance then
+                d.Distance.Text = math.floor(dist).."m"
+                d.Distance.Position = Vector2.new(rpos.X, rpos.Y+ht/2+6)
+                d.Distance.Visible = true
+            elseif d.Distance then d.Distance.Visible = false end
+            if ESP.HealthBar and d.HealthBar and d.HealthBarBg then
+                local hp = math.clamp(h.Health/h.MaxHealth, 0, 1)
+                local bh = ht*0.8; local bw = 4
+                d.HealthBarBg.Size = Vector2.new(bw, bh)
+                d.HealthBarBg.Position = Vector2.new(rpos.X-w/2-10, rpos.Y-ht/2+(ht-bh)/2)
+                d.HealthBarBg.Visible = true
+                d.HealthBar.Size = Vector2.new(bw, bh*hp)
+                d.HealthBar.Position = Vector2.new(rpos.X-w/2-10, rpos.Y-ht/2+(ht-bh)/2+bh*(1-hp))
+                d.HealthBar.Color = Color3.fromRGB(255*(1-hp), 255*hp, 50)
+                d.HealthBar.Visible = true
+            else
+                if d.HealthBar then d.HealthBar.Visible = false end
+                if d.HealthBarBg then d.HealthBarBg.Visible = false end
+            end
+        end)
+    end
+end
+local function CreateESP(p)
+    if p == LocalPlayer then return end
+    if ESPObjects[p] then return end
+    local ok, d = pcall(function()
+        local dd = {}
+        dd.Box = Drawing.new("Square"); dd.Box.Visible=false; dd.Box.Color=ESP.BoxColor; dd.Box.Thickness=2; dd.Box.Filled=false
+        dd.Name = Drawing.new("Text"); dd.Name.Visible=false; dd.Name.Color=ESP.TextColor; dd.Name.Size=ESP.TextSize; dd.Name.Center=true; dd.Name.Outline=true
+        dd.Distance = Drawing.new("Text"); dd.Distance.Visible=false; dd.Distance.Color=ESP.TextColor; dd.Distance.Size=ESP.TextSize-2; dd.Distance.Center=true; dd.Distance.Outline=true
+        dd.Tracer = Drawing.new("Line"); dd.Tracer.Visible=false; dd.Tracer.Color=ESP.BoxColor; dd.Tracer.Thickness=1.5
+        dd.HealthBar = Drawing.new("Square"); dd.HealthBar.Visible=false; dd.HealthBar.Color=Color3.fromRGB(0,255,100); dd.HealthBar.Thickness=1; dd.HealthBar.Filled=true
+        dd.HealthBarBg = Drawing.new("Square"); dd.HealthBarBg.Visible=false; dd.HealthBarBg.Color=Color3.fromRGB(60,60,60); dd.HealthBarBg.Thickness=1; dd.HealthBarBg.Filled=true
+        return dd
+    end)
+    if ok then ESPObjects[p] = d end
+end
+local function RemoveESP(p)
+    if ESPObjects[p] then
+        for _, d in pairs(ESPObjects[p]) do if d then pcall(function() d:Remove() end) end end
+        ESPObjects[p] = nil
+    end
+end
+
+local function SetupMovement()
+    local c = LocalPlayer.Character
+    if not c then return end
+    local h = c:FindFirstChildOfClass("Humanoid")
+    if not h then return end
+    OriginalWalkSpeed = h.WalkSpeed
+    OriginalJumpPower = h.JumpPower
+    h.WalkSpeed = Movement.SpeedEnabled and Movement.SpeedValue or OriginalWalkSpeed
+    h.JumpPower = Movement.JumpEnabled and Movement.JumpValue or OriginalJumpPower
+end
+local function UpdateMovement()
+    if not Movement.Enabled then return end
+    local c = LocalPlayer.Character
+    if not c then return end
+    local h = c:FindFirstChildOfClass("Humanoid")
+    if not h then return end
+    if Movement.SpeedEnabled and h.WalkSpeed ~= Movement.SpeedValue then h.WalkSpeed = Movement.SpeedValue end
+    if Movement.JumpEnabled and h.JumpPower ~= Movement.JumpValue then h.JumpPower = Movement.JumpValue end
+    if Movement.NoClip then for _, p in pairs(c:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end end
+end
+local function ToggleFly(enabled)
+    local fg, fv, fr = nil, nil, nil
+    local function Rem()
+        if fg then pcall(function() fg:Destroy() end); fg=nil end
+        if fv then pcall(function() fv:Destroy() end); fv=nil end
+        fr = nil
+    end
+    if enabled then
+        if FlyConnection then FlyConnection:Disconnect(); FlyConnection=nil end
+        Rem()
+        local function Attach(rp)
+            Rem(); fr = rp
+            fg = Instance.new("BodyGyro"); fg.Name="MokuroFlyGyro"; fg.P=9e4; fg.MaxTorque=Vector3.new(9e9,9e9,9e9); fg.CFrame=rp.CFrame; fg.Parent=rp
+            fv = Instance.new("BodyVelocity"); fv.Name="MokuroFlyVelocity"; fv.Velocity=Vector3.zero; fv.MaxForce=Vector3.new(9e9,9e9,9e9); fv.Parent=rp
+        end
+        FlyConnection = RunService.RenderStepped:Connect(function()
+            if not Movement.FlyEnabled then Rem(); if FlyConnection then FlyConnection:Disconnect(); FlyConnection=nil end; return end
+            local c = LocalPlayer.Character
+            local rp = c and c:FindFirstChild("HumanoidRootPart")
+            local h = c and c:FindFirstChildOfClass("Humanoid")
+            if not c or not rp or not h or h.Health <= 0 then Rem(); return end
+            if fr ~= rp or not fg or not fg.Parent or not fv or not fv.Parent then Attach(rp) end
+            local ccf = (Workspace.CurrentCamera or Camera).CFrame
+            local dir = Vector3.zero
+            if UserInputService:IsKeyDown(Enum.KeyCode.W) then dir += ccf.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.S) then dir -= ccf.LookVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.A) then dir -= ccf.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.D) then dir += ccf.RightVector end
+            if UserInputService:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0,1,0) end
+            if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then dir -= Vector3.new(0,1,0) end
+            if dir.Magnitude > 0 then dir = dir.Unit end
+            if fv and fg then fv.Velocity = dir * Movement.FlySpeed; fg.CFrame = ccf end
+        end)
+    else
+        if FlyConnection then FlyConnection:Disconnect(); FlyConnection=nil end
+        Rem()
+        local c = LocalPlayer.Character
+        if c then for _, d in ipairs(c:GetDescendants()) do if d.Name=="MokuroFlyGyro" or d.Name=="MokuroFlyVelocity" then pcall(function() d:Destroy() end) end end end
+    end
+end
+local function ToggleSpin(enabled)
+    if SpinConnection then SpinConnection:Disconnect(); SpinConnection = nil end
+    if enabled then
+        SpinConnection = RunService.RenderStepped:Connect(function()
+            if not Movement.SpinEnabled then return end
+            local c = LocalPlayer.Character
+            local hrp = c and c:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local rot = CFrame.Angles(0, math.rad(Movement.SpinSpeed), 0)
+                hrp.CFrame = hrp.CFrame * rot
+            end
+        end)
+    end
+end
+local function DoDash()
+    local c = LocalPlayer.Character
+    if not c then return end
+    local hrp = c:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+    local dir
+    local ok, mr = pcall(function() return Mouse.UnitRay end)
+    if ok and mr then dir = mr.Direction
+    else
+        local cam = Workspace.CurrentCamera or Camera
+        if not cam then return end
+        dir = cam.CFrame.LookVector
+    end
+    if not dir or dir.Magnitude < 0.01 then return end
+    dir = dir.Unit
+    for _, o in ipairs(hrp:GetChildren()) do if o.Name == "MokuroDashVelocity" then pcall(function() o:Destroy() end) end end
+    local bv = Instance.new("BodyVelocity")
+    bv.Name = "MokuroDashVelocity"
+    bv.MaxForce = Vector3.new(9e9,9e9,9e9)
+    bv.P = 5e4
+    bv.Velocity = dir * Movement.DashSpeed
+    bv.Parent = hrp
+    task.delay(0.45, function() if bv and bv.Parent then pcall(function() bv:Destroy() end) end end)
+end
+local function ToggleDash(enabled)
+    Movement.DashEnabled = enabled
+    if DashConnection then DashConnection:Disconnect(); DashConnection=nil end
+    if enabled then
+        DashConnection = UserInputService.InputBegan:Connect(function(input, gp)
+            if gp then return end
+            if input.UserInputType ~= Enum.UserInputType.Keyboard then return end
+            local kc = Enum.KeyCode[Movement.DashKey]
+            if kc and input.KeyCode == kc and Movement.DashEnabled then DoDash() end
+        end)
+    end
+end
+local function DoMinimize()
+    if not ScreenGui or not MainFrame then return end
+    if IsMinimized then
+        ScreenGui.Enabled = true
+        MainFrame.Size = OriginalMainFrameSize
+        MainFrame.Position = OriginalMainFramePos
+        IsMinimized = false
+    else
+        OriginalMainFrameSize = MainFrame.Size
+        OriginalMainFramePos = MainFrame.Position
+        ScreenGui.Enabled = false
+        IsMinimized = true
+    end
+end
+
+local function SaveCurrentConfig()
+    local cfg = {
+        AimAssist_Enabled=AimAssist.Enabled, AimAssist_AlwaysOn=AimAssist.AlwaysOn,
+        AimAssist_ShootToActivate=AimAssist.ShootToActivate, AimAssist_TeamCheck=AimAssist.TeamCheck,
+        AimAssist_LockTarget=AimAssist.LockTarget, AimAssist_MagnetMode=AimAssist.MagnetMode,
+        AimAssist_MultiPart=AimAssist.MultiPart, AimAssist_TargetPart=AimAssist.TargetPart,
+        AimAssist_PriorityMode=AimAssist.PriorityMode, AimAssist_LowestHealthPriority=AimAssist.LowestHealthPriority,
+        AimAssist_AimReference=AimAssist.AimReference, AimAssist_FOV=AimAssist.FOV,
+        AimAssist_MaxDistance=AimAssist.MaxDistance, AimAssist_Smoothness=AimAssist.Smoothness,
+        AimAssist_SnapSmoothness=AimAssist.SnapSmoothness, AimAssist_WallCheck=AimAssist.WallCheck,
+        AimAssist_VisibilityCheck=AimAssist.VisibilityCheck, AimAssist_MaxFOVForDistance=AimAssist.MaxFOVForDistance,
+        AimAssist_CustomAimActive=AimAssist.CustomAimActive, AimAssist_CustomAimX=AimAssist.CustomAimPos.X,
+        AimAssist_CustomAimY=AimAssist.CustomAimPos.Y, AimAssist_FOVShape=AimAssist.FOVShape,
+        AimAssist_FOVAspect=AimAssist.FOVAspect, AimAssist_FOVCustomW=AimAssist.FOVCustomW,
+        AimAssist_FOVCustomH=AimAssist.FOVCustomH, AimAssist_HitboxEnabled=AimAssist.HitboxEnabled,
+        AimAssist_HitboxSize=AimAssist.HitboxSize, ESP_Enabled=ESP.Enabled, ESP_TeamCheck=ESP.TeamCheck,
+        ESP_Boxes=ESP.Boxes, ESP_Names=ESP.Names, ESP_Distances=ESP.Distances, ESP_Tracers=ESP.Tracers,
+        ESP_HealthBar=ESP.HealthBar, ESP_MaxDistance=ESP.MaxDistance,
+        ESP_BoxColor={R=math.floor(ESP.BoxColor.R*255), G=math.floor(ESP.BoxColor.G*255), B=math.floor(ESP.BoxColor.B*255)},
+        ESP_TextColor={R=math.floor(ESP.TextColor.R*255), G=math.floor(ESP.TextColor.G*255), B=math.floor(ESP.TextColor.B*255)},
+        ESP_TextSize=ESP.TextSize, Movement_Enabled=Movement.Enabled,
+        Movement_SpeedEnabled=Movement.SpeedEnabled, Movement_SpeedValue=Movement.SpeedValue,
+        Movement_JumpEnabled=Movement.JumpEnabled, Movement_JumpValue=Movement.JumpValue,
+        Movement_FlyEnabled=Movement.FlyEnabled, Movement_FlySpeed=Movement.FlySpeed,
+        Movement_NoClip=Movement.NoClip, Movement_InfiniteJump=Movement.InfiniteJump,
+        Movement_DashEnabled=Movement.DashEnabled, Movement_DashSpeed=Movement.DashSpeed,
+        Movement_DashKey=Movement.DashKey, Movement_SpinEnabled=Movement.SpinEnabled,
+        Movement_SpinSpeed=Movement.SpinSpeed, Movement_TiltX=Movement.TiltX, Movement_TiltY=Movement.TiltY, Movement_TiltZ=Movement.TiltZ,
+        Teleport_ClickEnabled=Teleport.ClickEnabled,
+        Teleport_AutoAttackEnabled=Teleport.AutoAttackEnabled,
+        Teleport_AutoAttackRange=Teleport.AutoAttackRange,
+        Teleport_AutoAttackSpeed=Teleport.AutoAttackSpeed,
+        Teleport_PullEnabled=Teleport.PullEnabled,
+        Teleport_PullTarget=Teleport.PullTarget,
+        AutoShoot_Enabled=AutoShoot.Enabled,
+        AutoShoot_SelectedTools=AutoShoot.SelectedTools,
+        AutoShoot_Range=AutoShoot.Range,
+        AutoShoot_Delay=AutoShoot.Delay,
+        AutoShoot_ChargeTime=AutoShoot.ChargeTime,
+        AimbotSkills_Enabled=AimbotSkills.Enabled, AimbotSkills_Range=AimbotSkills.Range,
+        AimbotSkills_Weapon=AimbotSkills.Weapon, AimbotSkills_Z=AimbotSkills.Skills.Z,
+        AimbotSkills_X=AimbotSkills.Skills.X, AimbotSkills_C=AimbotSkills.Skills.C,
+        AimbotSkills_V=AimbotSkills.Skills.V, AimbotSkills_F=AimbotSkills.Skills.F,
+        AimbotSkills_Delay=AimbotSkills.Delay,
+        Skills_NoCooldownEnabled=Skills.NoCooldownEnabled,
+        Skills_CooldownInterval=Skills.CooldownInterval, Skills_SkillKeys=Skills.SkillKeysStr,
+        Skills_PerSkillDelay=Skills.PerSkillDelay,
+        Performance_InstantSkill=Performance.InstantSkillActive,
+        Performance_NoAnim=Performance.NoAnimActive,
+        Performance_AntiCam=Performance.AntiCamActive,
+        Performance_FogDisabled=Desempenho.FogDisabled,
+        Performance_GraphicsMode=Desempenho.GraphicsMode,
+    }
+    SaveSystem:Save(cfg)
+end
+
+local function CreateInterface()
+    local ok, err = pcall(function()
+        local parent = gethui and gethui() or LocalPlayer:WaitForChild("PlayerGui")
+        ScreenGui = Instance.new("ScreenGui")
+        ScreenGui.Name = "MokuroHub_Complete"
+        ScreenGui.Parent = parent
+        ScreenGui.ResetOnSpawn = false
+        ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+
+        MainFrame = Instance.new("Frame")
+        MainFrame.Size = UDim2.new(0,700,0,450)
+        MainFrame.Position = UDim2.new(0.5,-350,0.5,-225)
+        MainFrame.BackgroundColor3 = Colors.Background
+        MainFrame.BorderSizePixel = 0
+        MainFrame.Active = true
+        MainFrame.Parent = ScreenGui
+        CreateCorner(MainFrame, UDim.new(0,8))
+
+        local TitleBar = Instance.new("Frame")
+        TitleBar.Name = "TitleBar"
+        TitleBar.Size = UDim2.new(1,0,0,40)
+        TitleBar.BackgroundColor3 = Colors.Sidebar
+        TitleBar.BorderSizePixel = 0
+        TitleBar.Parent = MainFrame
+        CreateCorner(TitleBar, UDim.new(0,8))
+
+        local TitleText = Instance.new("TextLabel")
+        TitleText.Size = UDim2.new(0,300,1,0)
+        TitleText.Position = UDim2.new(0,15,0,0)
+        TitleText.BackgroundTransparency = 1
+        TitleText.Text = "MOKURO HUB"
+        TitleText.TextColor3 = Colors.Text
+        TitleText.TextSize = 16
+        TitleText.Font = Enum.Font.GothamBold
+        TitleText.TextXAlignment = Enum.TextXAlignment.Left
+        TitleText.Parent = TitleBar
+
+        local CloseBtn = Instance.new("TextButton")
+        CloseBtn.Size = UDim2.new(0,30,0,30)
+        CloseBtn.Position = UDim2.new(1,-40,0.5,-15)
+        CloseBtn.BackgroundColor3 = Colors.ElementBg
+        CloseBtn.BorderSizePixel = 0
+        CloseBtn.Text = "X"
+        CloseBtn.TextColor3 = Colors.Text
+        CloseBtn.TextSize = 20
+        CloseBtn.Font = Enum.Font.GothamBold
+        CloseBtn.Parent = TitleBar
+        CreateCorner(CloseBtn, UDim.new(0,6))
+        CloseBtn.MouseButton1Click:Connect(function()
+            Movement.Enabled = false
+            ToggleFly(false); ToggleDash(false); ToggleSpin(false); StopNoCooldownLoop()
+            AutoShoot_Stop()
+            AimbotSkills_Stop()
+            for _, c in ipairs(AutoShoot_CharConns) do pcall(function() c:Disconnect() end) end
+            AutoShoot_CharConns = {}
+            if DragConnection then DragConnection:Disconnect(); DragConnection=nil end
+            if MinimizeConnection then MinimizeConnection:Disconnect(); MinimizeConnection=nil end
+            if IsMinimized then ScreenGui.Enabled = true; IsMinimized = false end
+            ScreenGui:Destroy()
+            Env.ESPMokuroRunning = nil
+            if Connection then Connection:Disconnect() end
+            if FOV_Circle then FOV_Circle:Remove(); FOV_Circle=nil end
+            if FOV_Rect then FOV_Rect:Remove(); FOV_Rect=nil end
+            for _, obj in pairs(ESPObjects) do for _, d in pairs(obj) do if d then pcall(function() d:Remove() end) end end end
+            
+            pcall(function()
+                if oldIndex then hookmetamethod(game, "__index", oldIndex) end
+                if oldNamecall then hookmetamethod(game, "__namecall", oldNamecall) end
+            end)
+        end)
+
+        local dragging, dragStart, startPos = false, nil, nil
+        TitleBar.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then
+                dragging = true; dragStart = input.Position; startPos = MainFrame.Position
+            end
+        end)
+        DragConnection = UserInputService.InputChanged:Connect(function(input)
+            if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+                local delta = input.Position - dragStart
+                MainFrame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset+delta.X, startPos.Y.Scale, startPos.Y.Offset+delta.Y)
+            end
+        end)
+        UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
+        end)
+
+        MinimizeConnection = UserInputService.InputBegan:Connect(function(input, gp)
+            if gp then return end
+            if input.KeyCode == Enum.KeyCode.Insert then
+                pcall(DoMinimize)
+            end
+        end)
+
+        local Sidebar = Instance.new("ScrollingFrame")
+        Sidebar.Size = UDim2.new(0,150,1,-40)
+        Sidebar.Position = UDim2.new(0,0,0,40)
+        Sidebar.BackgroundColor3 = Colors.Sidebar
+        Sidebar.BorderSizePixel = 0
+        Sidebar.ScrollBarThickness = 3
+        Sidebar.ScrollBarImageColor3 = Colors.Accent
+        Sidebar.CanvasSize = UDim2.new(0,0,0,0)
+        Sidebar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        Sidebar.Parent = MainFrame
+        
+        local SidebarLayout = Instance.new("UIListLayout")
+        SidebarLayout.Padding = UDim.new(0,10)
+        SidebarLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        SidebarLayout.Parent = Sidebar
+        
+        local SidebarPad = Instance.new("UIPadding")
+        SidebarPad.PaddingTop = UDim.new(0,10)
+        SidebarPad.PaddingLeft = UDim.new(0,10)
+        SidebarPad.PaddingRight = UDim.new(0,10)
+        SidebarPad.Parent = Sidebar
+
+        local ContentArea = Instance.new("Frame")
+        ContentArea.Size = UDim2.new(1,-150,1,-40)
+        ContentArea.Position = UDim2.new(0,150,0,40)
+        ContentArea.BackgroundColor3 = Colors.Background
+        ContentArea.BorderSizePixel = 0
+        ContentArea.Parent = MainFrame
+
+        local Tabs = {"Aim Assist","ESP","Movement","Teleport","Skills","Aimbot Skills","Performance","Desempenho","Remover","Auto Shot","Atalhos","Settings"}
+        local TabLabels = {
+            ["Aim Assist"]="Auxílio de mira", ["ESP"]="ESP", ["Movement"]="Movimentação",
+            ["Teleport"]="Teleporte", ["Skills"]="Skills", ["Aimbot Skills"]="Aimbot Skills",
+            ["Performance"]="Performance", ["Desempenho"]="Desempenho", ["Remover"]="Boneco (Remover)",
+            ["Auto Shot"]="Auto Shot", ["Atalhos"]="Atalhos", ["Settings"]="Configurações"
+        }
+        local TabContents, TabButtons = {}, {}
+
+        for i, tname in ipairs(Tabs) do
+            local btn = Instance.new("TextButton")
+            btn.Size = UDim2.new(1,0,0,35)
+            btn.BackgroundColor3 = i == 1 and Colors.Accent or Colors.ElementBg
+            btn.BorderSizePixel = 0
+            btn.Text = TabLabels[tname] or tname
+            btn.TextColor3 = Colors.Text
+            btn.TextSize = 12
+            btn.Font = Enum.Font.GothamSemibold
+            btn.Parent = Sidebar
+            CreateCorner(btn, UDim.new(0,6))
+            TabButtons[tname] = btn
+
+            local tc = Instance.new("Frame")
+            tc.Size = UDim2.new(1,0,1,0)
+            tc.BackgroundTransparency = 1
+            tc.Visible = i == 1
+            tc.Parent = ContentArea
+
+            local sf = Instance.new("ScrollingFrame")
+            sf.Size = UDim2.new(1,-20,1,-20)
+            sf.Position = UDim2.new(0,10,0,10)
+            sf.BackgroundTransparency = 1
+            sf.BorderSizePixel = 0
+            sf.ScrollBarThickness = 4
+            sf.ScrollBarImageColor3 = Colors.Accent
+            sf.ScrollBarImageTransparency = 0
+            sf.CanvasSize = UDim2.new(0,0,0,0)
+            sf.AutomaticCanvasSize = Enum.AutomaticSize.Y
+            sf.ScrollingEnabled = true
+            sf.Parent = tc
+
+            local ll = Instance.new("UIListLayout")
+            ll.Padding = UDim.new(0,10)
+            ll.SortOrder = Enum.SortOrder.LayoutOrder
+            ll.Parent = sf
+
+            TabContents[tname] = sf
+
+            btn.MouseButton1Click:Connect(function()
+                CurrentTab = tname
+                for n, b in pairs(TabButtons) do
+                    if n == tname then b.BackgroundColor3 = Colors.Accent; TabContents[n].Parent.Visible = true
+                    else b.BackgroundColor3 = Colors.ElementBg; TabContents[n].Parent.Visible = false end
+                end
+            end)
+        end
+
+        local Help = {
+            ["Ativar auxílio de mira"]="Liga ou desliga o auxílio de mira.",
+            ["Sempre ativado"]="Mantém a mira ativa sem segurar o botão.",
+            ["Ativar ao atirar"]="Só aplica ao segurar o Mouse1.",
+            ["Verificar equipe (não mirar em aliados)"]="Ignora aliados.",
+            ["Fixar alvo"]="Mantém o alvo atual.",
+            ["Modo magnético"]="Aumenta a força de aproximação.",
+            ["Mira em várias partes (cabeça/corpo)"]="Alterna entre partes.",
+            ["Parte principal do alvo"]="Parte usada como referência.",
+            ["Selecionar jogador específico"]="Escolhe um jogador.",
+            ["Modo de prioridade"]="FOV ou Distância.",
+            ["Tamanho do campo de visão"]="Largura da área de mira.",
+            ["Distância máxima"]="Distância máxima para alvo.",
+            ["Suavidade da mira"]="Suavidade do movimento.",
+            ["Forma do FOV"]="Círculo ou Retângulo.",
+            ["Proporção do FOV"]="16:9, 4:3, etc.",
+            ["Largura personalizada"]="Largura em pixels.",
+            ["Altura personalizada"]="Altura em pixels.",
+            ["Hitbox Expander"]="Aumenta a caixa de colisão.",
+            ["Tamanho da Hitbox"]="Tamanho em studs.",
+            ["Ativar ESP"]="Mostra info dos jogadores.",
+            ["Verificar equipe (ocultar aliados)"]="Oculta aliados.",
+            ["Caixas"]="Caixas ao redor.", ["Nomes"]="Nomes dos jogadores.",
+            ["Linhas até os jogadores"]="Linhas até jogadores.",
+            ["Barra de vida"]="Vida dos jogadores.",
+            ["Ativar modificações de movimento"]="Ativa modificações.",
+            ["Aumentar velocidade"]="Usa velocidade definida.",
+            ["Valor da velocidade"]="Velocidade de caminhada.",
+            ["Aumentar força do pulo"]="Altera força do pulo.",
+            ["Força do pulo"]="Força do salto.",
+            ["Voar (WASD + Espaço/Shift)"]="WASD move, Espaço sobe, Shift desce.",
+            ["Velocidade de voo"]="Velocidade do voo.",
+            ["Atravessar objetos (NoClip)"]="Atravessa partes.",
+            ["Pulo infinito"]="Pula repetidamente.",
+            ["Dash / Impulso pra frente"]="Arremessa o personagem.",
+            ["Velocidade do Dash"]="Força do impulso.",
+            ["Rodar boneco (Spin)"]="Gira o personagem 360 graus continuamente.",
+            ["Velocidade do Spin"]="Velocidade do giro.",
+            ["Deitar / Inclinar (X)"]="Gira o boneco para frente ou para trás.",
+            ["Inclinar Lado (Z)"]="Gira o boneco para os lados.",
+            ["Rodar Eixo (Y)"]="Gira o boneco em torno de si mesmo.",
+            ["No Cooldown (spam de skills)"]="Reenvia teclas em alta frequência.",
+            ["Intervalo do No Cooldown"]="Tempo entre ciclos.",
+            ["Anti-Lag (reduz gráficos)"]="Reduz sombras e partículas.",
+            ["Remover animação de ataque"]="Bloqueia animações de ataque.",
+            ["Desativar Fog"]="Remove fog.",
+            ["Ativar Click TP"]="Teleporta ao clicar.",
+            ["Auto Attack (Kill Aura)"]="Teleporta até inimigo, ataca, volta.",
+            ["Alcance do Auto Attack"]="Distância máxima de busca.",
+            ["Velocidade do Auto Attack"]="Tempo para chegar no inimigo.",
+            ["Puxar jogadores (Pull)"]="Atrai os jogadores para perto de você.",
+            ["Alvo do Pull"]="Escolha quem vai ser puxado.",
+            ["Ativar Auto Shoot"]="Ativa o auto shoot com as armas selecionadas.",
+            ["Atualizar Armas"]="Atualiza a lista de armas na mochila.",
+            ["Alcance (Studs)"]="Distância máxima que o auto shoot procura inimigos.",
+            ["Delay (s)"]="Tempo entre cada tiro.",
+            ["Charge (s)"]="Tempo que o botão do mouse fica pressionado.",
+            ["Ativar Aimbot Skills"]="Ativa o uso automático de skills quando um alvo está próximo.",
+            ["Tipo de Arma"]="Escolha o tipo de arma equipada (Melee, Sword, Gun).",
+            ["Usar Skill Z"]="Ativa o uso da skill Z.",
+            ["Usar Skill X"]="Ativa o uso da skill X.",
+            ["Usar Skill C"]="Ativa o uso da skill C.",
+            ["Usar Skill V"]="Ativa o uso da skill V.",
+            ["Usar Skill F"]="Ativa o uso da skill F.",
+            ["Alcance Aimbot"]="Distância máxima para buscar alvos com skills.",
+            ["Delay entre Skills"]="Tempo de espera entre a ativação de cada skill."
+        }
+
+        local function InfoBtn(parent, desc)
+            if not desc then return end
+            local b = Instance.new("TextButton")
+            b.Size = UDim2.new(0, 20, 0, 20)
+            b.Position = UDim2.new(1, -30, 0.5, -10)
+            b.BackgroundColor3 = Colors.Background
+            b.BorderSizePixel = 0
+            b.Text = "?"
+            b.TextColor3 = Colors.Accent
+            b.TextSize = 13
+            b.Font = Enum.Font.GothamBold
+            b.Parent = parent
+            CreateCorner(b, UDim.new(1,0))
+            local t = Instance.new("TextLabel")
+            t.Size = UDim2.new(1, -20, 0, 48)
+            t.Position = UDim2.new(0, 10, 1, -54)
+            t.BackgroundColor3 = Colors.Sidebar
+            t.BorderSizePixel = 0
+            t.Text = desc
+            t.TextColor3 = Colors.Text
+            t.TextSize = 11
+            t.Font = Enum.Font.Gotham
+            t.TextWrapped = true
+            t.Visible = false
+            t.ZIndex = 5
+            t.Parent = parent
+            CreateCorner(t, UDim.new(0,5))
+            b.MouseButton1Click:Connect(function() t.Visible = not t.Visible end)
+        end
+
+        local function CreateToggle(parent, text, default, cb, saveKey)
+            local f = Instance.new("Frame")
+            f.Size = UDim2.new(1,0,0,45)
+            f.BackgroundColor3 = Colors.ElementBg
+            f.BorderSizePixel = 0
+            f.Parent = parent
+            CreateCorner(f, UDim.new(0,6))
+            InfoBtn(f, Help[text])
+            
+            local l = Instance.new("TextLabel")
+            l.Size = UDim2.new(1, -85, 1, 0)
+            l.Position = UDim2.new(0,12,0,0)
+            l.BackgroundTransparency = 1
+            l.Text = text
+            l.TextColor3 = Colors.Text
+            l.TextSize = 13
+            l.Font = Enum.Font.GothamSemibold
+            l.TextXAlignment = Enum.TextXAlignment.Left
+            l.Parent = f
+            
+            local tb = Instance.new("TextButton")
+            tb.Size = UDim2.new(0,44,0,24)
+            tb.Position = UDim2.new(1,-55,0.5,-12)
+            tb.BackgroundColor3 = default and Colors.ToggleOn or Colors.ToggleOff
+            tb.BorderSizePixel = 0
+            tb.Text = ""
+            tb.AutoButtonColor = false
+            tb.Parent = f
+            CreateCorner(tb, UDim.new(0,12))
+            
+            local c = Instance.new("Frame")
+            c.Size = UDim2.new(0,18,0,18)
+            c.Position = default and UDim2.new(1,-21,0.5,-9) or UDim2.new(0,3,0.5,-9)
+            c.BackgroundColor3 = Colors.Text
+            c.BorderSizePixel = 0
+            c.Parent = tb
+            CreateCorner(c, UDim.new(1,0))
+            
+            local st = default
+            local function UV()
+                tb.BackgroundColor3 = st and Colors.ToggleOn or Colors.ToggleOff
+                c.Position = st and UDim2.new(1,-21,0.5,-9) or UDim2.new(0,3,0.5,-9)
+            end
+            
+            tb.MouseButton1Click:Connect(function()
+                st = not st
+                local ok2, err2 = pcall(cb, st)
+                if not ok2 then warn("[Mokuro] Toggle error: "..tostring(err2)) end
+                UV()
+                SaveCurrentConfig()
+            end)
+            if saveKey then
+                UIRefs.Toggles[saveKey] = {
+                    Label=text, Apply=cb,
+                    Set=function(ns) st=ns; UV() end,
+                    Get=function() return st end
+                }
+            end
+            return f
+        end
+
+        local function CreateSlider(parent, text, mn, mx, default, cb, saveKey)
+            local f = Instance.new("Frame")
+            f.Size = UDim2.new(1,0,0,60)
+            f.BackgroundColor3 = Colors.ElementBg
+            f.BorderSizePixel = 0
+            f.Parent = parent
+            CreateCorner(f, UDim.new(0,6))
+            InfoBtn(f, Help[text])
+            
+            local l = Instance.new("TextLabel")
+            l.Size = UDim2.new(1, -75, 0, 20)
+            l.Position = UDim2.new(0,12,0,8)
+            l.BackgroundTransparency = 1
+            l.Text = text
+            l.TextColor3 = Colors.Text
+            l.TextSize = 13
+            l.Font = Enum.Font.GothamSemibold
+            l.TextXAlignment = Enum.TextXAlignment.Left
+            l.Parent = f
+            
+            local vl = Instance.new("TextLabel")
+            vl.Size = UDim2.new(0,40,0,20)
+            vl.Position = UDim2.new(1,-55,0,8)
+            vl.BackgroundTransparency = 1
+            vl.Text = tostring(default)
+            vl.TextColor3 = Colors.Accent
+            vl.TextSize = 13
+            vl.Font = Enum.Font.GothamBold
+            vl.TextXAlignment = Enum.TextXAlignment.Right
+            vl.Parent = f
+            
+            local sb = Instance.new("Frame")
+            sb.Size = UDim2.new(1,-24,0,6)
+            sb.Position = UDim2.new(0,12,0,38)
+            sb.BackgroundColor3 = Colors.ToggleOff
+            sb.BorderSizePixel = 0
+            sb.Parent = f
+            CreateCorner(sb, UDim.new(0,3))
+            
+            local fill = Instance.new("Frame")
+            local fp = (default-mn)/math.max(mx-mn,1)
+            fill.Size = UDim2.new(fp,0,1,0)
+            fill.BackgroundColor3 = Colors.Accent
+            fill.BorderSizePixel = 0
+            fill.Parent = sb
+            CreateCorner(fill, UDim.new(0,3))
+            
+            local kn = Instance.new("Frame")
+            kn.Size = UDim2.new(0,14,0,14)
+            kn.Position = UDim2.new(fp,-7,0.5,-7)
+            kn.BackgroundColor3 = Colors.Text
+            kn.BorderSizePixel = 0
+            kn.Parent = sb
+            CreateCorner(kn, UDim.new(1,0))
+            
+            local dr = false
+            local function U(i)
+                local rx = math.clamp((i.Position.X - sb.AbsolutePosition.X)/math.max(sb.AbsoluteSize.X,1),0,1)
+                local v = math.floor(mn + (rx*(mx-mn)))
+                vl.Text = tostring(v)
+                fill.Size = UDim2.new(rx,0,1,0)
+                kn.Position = UDim2.new(rx,-7,0.5,-7)
+                pcall(cb, v)
+                SaveCurrentConfig()
+            end
+            kn.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then dr = true end end)
+            sb.InputBegan:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then dr = true; U(i) end end)
+            UserInputService.InputChanged:Connect(function(i) if dr and i.UserInputType == Enum.UserInputType.MouseMovement then U(i) end end)
+            UserInputService.InputEnded:Connect(function(i) if i.UserInputType == Enum.UserInputType.MouseButton1 then dr = false end end)
+            if saveKey then
+                UIRefs.Sliders[saveKey] = {
+                    Label=text,
+                    Set=function(v) vl.Text = tostring(v); local rx = (v-mn)/math.max(mx-mn,1); fill.Size = UDim2.new(rx,0,1,0); kn.Position = UDim2.new(rx,-7,0.5,-7) end
+                }
+            end
+            return f
+        end
+
+        local openDropdown = nil
+        local function CreateDropdown(parent, text, options, default, cb, saveKey)
+            local f = Instance.new("Frame")
+            f.Size = UDim2.new(1,0,0,45)
+            f.BackgroundColor3 = Colors.ElementBg
+            f.BorderSizePixel = 0
+            f.ClipsDescendants = false
+            f.ZIndex = 2
+            f.Parent = parent
+            CreateCorner(f, UDim.new(0,6))
+            InfoBtn(f, Help[text])
+            
+            local l = Instance.new("TextLabel")
+            l.Size = UDim2.new(0.5,0,0,45)
+            l.Position = UDim2.new(0,12,0,0)
+            l.BackgroundTransparency = 1
+            l.Text = text
+            l.TextColor3 = Colors.Text
+            l.TextSize = 13
+            l.Font = Enum.Font.GothamSemibold
+            l.TextXAlignment = Enum.TextXAlignment.Left
+            l.ZIndex = 3
+            l.Parent = f
+            
+            local sb = Instance.new("TextButton")
+            local isP = text == "Selecionar jogador específico"
+            sb.Size = UDim2.new(0,120,0,28)
+            sb.Position = UDim2.new(1, isP and -156 or -122, 0.5, -14)
+            sb.BackgroundColor3 = Colors.Background
+            sb.BorderSizePixel = 0
+            sb.Text = tostring(default)
+            sb.TextColor3 = Colors.Text
+            sb.TextSize = 11
+            sb.Font = Enum.Font.GothamSemibold
+            sb.ZIndex = 4
+            sb.Parent = f
+            CreateCorner(sb, UDim.new(0,4))
+            
+            local of = Instance.new("ScrollingFrame")
+            of.Size = UDim2.new(0,180,0,math.min(#options*32,192))
+            of.BackgroundColor3 = Colors.Sidebar
+            of.BorderSizePixel = 0
+            of.ScrollBarThickness = 4
+            of.CanvasSize = UDim2.new(0,0,0,#options*32)
+            of.Visible = false
+            of.ZIndex = 100
+            of.Active = true
+            of.Parent = ScreenGui
+            CreateCorner(of, UDim.new(0,6))
+            
+            local function Close() of.Visible = false; if openDropdown == of then openDropdown = nil end end
+            local function Rebuild()
+                for _, ch in ipairs(of:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
+                of.Size = UDim2.new(0,180,0,math.min(#options*32,192))
+                of.CanvasSize = UDim2.new(0,0,0,#options*32)
+                for i, o in ipairs(options) do
+                    local ob = Instance.new("TextButton")
+                    ob.Size = UDim2.new(1,-8,0,28)
+                    ob.Position = UDim2.new(0,4,0,(i-1)*32+2)
+                    ob.BackgroundColor3 = Colors.Background
+                    ob.BorderSizePixel = 0
+                    ob.Text = tostring(o)
+                    ob.TextColor3 = o == sb.Text and Colors.Accent or Colors.Text
+                    ob.TextSize = 11
+                    ob.Font = Enum.Font.GothamSemibold
+                    ob.ZIndex = 101
+                    ob.Parent = of
+                    CreateCorner(ob, UDim.new(0,4))
+                    ob.MouseButton1Click:Connect(function()
+                        sb.Text = tostring(o)
+                        pcall(cb, o)
+                        if saveKey then SaveCurrentConfig() end
+                        Close()
+                    end)
+                end
+            end
+            Rebuild()
+            if isP then
+                local rb = Instance.new("TextButton")
+                rb.Size = UDim2.new(0,28,0,28)
+                rb.Position = UDim2.new(1,-28,0.5,-14)
+                rb.BackgroundColor3 = Colors.Accent
+                rb.BorderSizePixel = 0
+                rb.Text = "R"
+                rb.TextColor3 = Colors.Text
+                rb.TextSize = 13
+                rb.Font = Enum.Font.GothamBold
+                rb.ZIndex = 4
+                rb.Parent = f
+                CreateCorner(rb, UDim.new(0,4))
+                rb.MouseButton1Click:Connect(function()
+                    local cur = sb.Text
+                    table.clear(options); table.insert(options, "Automático")
+                    for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then table.insert(options, p.Name) end end
+                    if cur ~= "Automático" and not table.find(options, cur) then cur = "Automático"; sb.Text = cur; pcall(cb, cur) end
+                    Rebuild()
+                    rb.Text = "✓"
+                    task.delay(0.7, function() if rb and rb.Parent then rb.Text = "R" end end)
+                end)
+            end
+            sb.MouseButton1Click:Connect(function()
+                if of.Visible then Close(); return end
+                if openDropdown and openDropdown ~= of then openDropdown.Visible = false end
+                local p = sb.AbsolutePosition
+                local vp = Camera and Camera.ViewportSize or Vector2.new(800,600)
+                local ph = of.AbsoluteSize.Y
+                local y = p.Y + sb.AbsoluteSize.Y + 4
+                if y + ph > vp.Y then y = math.max(4, p.Y - ph - 4) end
+                of.Position = UDim2.fromOffset(math.clamp(p.X, 4, math.max(4, vp.X - 184)), y)
+                of.Visible = true
+                openDropdown = of
+            end)
+            if saveKey then UIRefs.Dropdowns[saveKey] = {Set=function(v) sb.Text = tostring(v) end} end
+            return f
+        end
+
+        -- ==================== AIM ASSIST TAB ====================
+        local aim = TabContents["Aim Assist"]
+        CreateToggle(aim, "Ativar auxílio de mira", AimAssist.Enabled, function(s) AimAssist.Enabled=s end, "AimAssist_Enabled")
+        CreateToggle(aim, "Sempre ativado", AimAssist.AlwaysOn, function(s) AimAssist.AlwaysOn=s end, "AimAssist_AlwaysOn")
+        CreateToggle(aim, "Ativar ao atirar", AimAssist.ShootToActivate, function(s) AimAssist.ShootToActivate=s end, "AimAssist_ShootToActivate")
+        CreateToggle(aim, "Verificar equipe (não mirar em aliados)", AimAssist.TeamCheck, function(s) AimAssist.TeamCheck=s end, "AimAssist_TeamCheck")
+        CreateToggle(aim, "Fixar alvo", AimAssist.LockTarget, function(s) AimAssist.LockTarget=s; if not s then LockedTarget=nil end end, "AimAssist_LockTarget")
+        CreateToggle(aim, "Modo magnético", AimAssist.MagnetMode, function(s) AimAssist.MagnetMode=s end, "AimAssist_MagnetMode")
+        CreateToggle(aim, "Mira em várias partes (cabeça/corpo)", AimAssist.MultiPart, function(s) AimAssist.MultiPart=s end, "AimAssist_MultiPart")
+        CreateToggle(aim, "Hitbox Expander", AimAssist.HitboxEnabled, function(s)
+            AimAssist.HitboxEnabled = s
+            if not s then for p, b in pairs(Hitboxes) do b:Destroy(); Hitboxes[p]=nil end end
+        end, "AimAssist_HitboxEnabled")
+        CreateSlider(aim, "Tamanho da Hitbox", 5, 50, math.clamp(AimAssist.HitboxSize,5,50), function(v) AimAssist.HitboxSize=v end, "AimAssist_HitboxSize")
+        local po = {"Automático"}
+        for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then table.insert(po, p.Name) end end
+        CreateDropdown(aim, "Selecionar jogador específico", po, "Automático", function(v) AimAssist.SelectedPlayerName=v; LockedTarget=nil end)
+        CreateDropdown(aim, "Parte principal do alvo", {"Head","Torso","HumanoidRootPart","LeftArm","RightArm","LeftLeg","RightLeg"}, AimAssist.TargetPart, function(v) AimAssist.TargetPart=v end, "AimAssist_TargetPart")
+        CreateDropdown(aim, "Forma do FOV", {"Circulo","Retangulo"}, AimAssist.FOVShape, function(v) AimAssist.FOVShape=v end, "AimAssist_FOVShape")
+        CreateDropdown(aim, "Proporção do FOV", {"16:9","16:10","4:3","3:2","21:9","1:1","9:16","3:4","Personalizado"}, AimAssist.FOVAspect, function(v) AimAssist.FOVAspect=v end, "AimAssist_FOVAspect")
+        CreateSlider(aim, "Largura personalizada", 100, 3840, math.clamp(AimAssist.FOVCustomW,100,3840), function(v) AimAssist.FOVCustomW=v; if AimAssist.FOVAspect == "Personalizado" then AimAssist.FOV = math.floor(v/2) end end, "AimAssist_FOVCustomW")
+        CreateSlider(aim, "Altura personalizada", 100, 2160, math.clamp(AimAssist.FOVCustomH,100,2160), function(v) AimAssist.FOVCustomH=v end, "AimAssist_FOVCustomH")
+
+        local function PrioritySelector(parent)
+            local f = Instance.new("Frame")
+            f.Size = UDim2.new(1,0,0,54)
+            f.BackgroundColor3 = Colors.ElementBg
+            f.BorderSizePixel = 0
+            f.ZIndex = 2
+            f.Parent = parent
+            CreateCorner(f, UDim.new(0,6))
+            local l = Instance.new("TextLabel")
+            l.Size = UDim2.new(1,-16,0,20)
+            l.Position = UDim2.new(0,10,0,3)
+            l.BackgroundTransparency = 1
+            l.Text = "Modo de prioridade"
+            l.TextColor3 = Colors.Text
+            l.TextSize = 12
+            l.Font = Enum.Font.GothamSemibold
+            l.TextXAlignment = Enum.TextXAlignment.Left
+            l.ZIndex = 3
+            l.Parent = f
+            local btns = {}
+            local function Apply(v)
+                AimAssist.PriorityMode = v
+                LockedTarget = nil
+                for _, ch in ipairs(f:GetChildren()) do if ch:IsA("TextButton") then ch.BackgroundColor3 = ch == btns[v] and Colors.Accent or Colors.Background end end
+                SaveCurrentConfig()
+            end
+            local function Make(cap, v, xs)
+                local b = Instance.new("TextButton")
+                b.Size = UDim2.new(0.5,-14,0,25)
+                b.Position = UDim2.new(xs, xs == 0 and 8 or 6, 0, 25)
+                b.BackgroundColor3 = AimAssist.PriorityMode == v and Colors.Accent or Colors.Background
+                b.BorderSizePixel = 0
+                b.Text = cap
+                b.TextColor3 = Colors.Text
+                b.TextSize = 11
+                b.Font = Enum.Font.GothamSemibold
+                b.ZIndex = 4
+                b.Parent = f
+                CreateCorner(b, UDim.new(0,4))
+                b.MouseButton1Click:Connect(function() Apply(v) end)
+                btns[v] = b
+            end
+            Make("FOV (área de mira)", "FOV", 0)
+            Make("Distância (mais próximo)", "Distance", 0.5)
+        end
+        PrioritySelector(aim)
+
+        local function RefSelector(parent)
+            local f = Instance.new("Frame")
+            f.Size = UDim2.new(1,0,0,54)
+            f.BackgroundColor3 = Colors.ElementBg
+            f.BorderSizePixel = 0
+            f.ZIndex = 2
+            f.Parent = parent
+            CreateCorner(f, UDim.new(0,6))
+            local l = Instance.new("TextLabel")
+            l.Size = UDim2.new(1,-16,0,20)
+            l.Position = UDim2.new(0,10,0,3)
+            l.BackgroundTransparency = 1
+            l.Text = "Ponto de referência da mira"
+            l.TextColor3 = Colors.Text
+            l.TextSize = 12
+            l.Font = Enum.Font.GothamSemibold
+            l.TextXAlignment = Enum.TextXAlignment.Left
+            l.ZIndex = 3
+            l.Parent = f
+            local btns = {}
+            local function Apply(v)
+                AimAssist.AimReference = v
+                LockedTarget = nil
+                for _, ch in ipairs(f:GetChildren()) do if ch:IsA("TextButton") then ch.BackgroundColor3 = ch == btns[v] and Colors.Accent or Colors.Background end end
+                SaveCurrentConfig()
+            end
+            local function Make(cap, v, xs)
+                local b = Instance.new("TextButton")
+                b.Size = UDim2.new(0.5,-14,0,25)
+                b.Position = UDim2.new(xs, xs == 0 and 8 or 6, 0, 25)
+                b.BackgroundColor3 = AimAssist.AimReference == v and Colors.Accent or Colors.Background
+                b.BorderSizePixel = 0
+                b.Text = cap
+                b.TextColor3 = Colors.Text
+                b.TextSize = 11
+                b.Font = Enum.Font.GothamSemibold
+                b.ZIndex = 4
+                b.Parent = f
+                CreateCorner(b, UDim.new(0,4))
+                b.MouseButton1Click:Connect(function() Apply(v) end)
+                btns[v] = b
+            end
+            Make("Centro da tela", "Centro da tela", 0)
+            Make("Cursor", "Cursor", 0.5)
+        end
+        RefSelector(aim)
+
+        local resetFocusBtn = Instance.new("TextButton")
+        resetFocusBtn.Size = UDim2.new(1,0,0,32)
+        resetFocusBtn.BackgroundColor3 = Color3.fromRGB(180,40,40)
+        resetFocusBtn.BorderSizePixel = 0
+        resetFocusBtn.Text = "RESETAR PONTO DE FOCO"
+        resetFocusBtn.TextColor3 = Colors.Text
+        resetFocusBtn.TextSize = 11
+        resetFocusBtn.Font = Enum.Font.GothamBold
+        resetFocusBtn.Parent = aim
+        CreateCorner(resetFocusBtn, UDim.new(0,6))
+        resetFocusBtn.MouseButton1Click:Connect(function()
+            AimAssist.CustomAimActive = false
+            AimAssist.CustomAimPos = Vector2.new(0,0)
+            LockedTarget = nil
+            SaveCurrentConfig()
+        end)
+
+        CreateToggle(aim, "Priorizar jogador com menor vida", AimAssist.LowestHealthPriority, function(s) AimAssist.LowestHealthPriority=s; LockedTarget=nil end, "AimAssist_LowestHealthPriority")
+        CreateSlider(aim, "Tamanho do campo de visão", 10, 1500, AimAssist.FOV, function(v) AimAssist.FOV=v end, "AimAssist_FOV")
+        CreateSlider(aim, "Distância máxima", 100, 5000, AimAssist.MaxDistance, function(v) AimAssist.MaxDistance=v end, "AimAssist_MaxDistance")
+        CreateSlider(aim, "Suavidade da mira", 1, 99, math.floor(AimAssist.Smoothness*100), function(v) AimAssist.Smoothness=v/100 end, "AimAssist_Smoothness")
+
+        -- ==================== ESP TAB ====================
+        local esp = TabContents["ESP"]
+        CreateToggle(esp, "Ativar ESP", ESP.Enabled, function(s) ESP.Enabled=s end, "ESP_Enabled")
+        CreateToggle(esp, "Verificar equipe (ocultar aliados)", ESP.TeamCheck, function(s) ESP.TeamCheck=s end, "ESP_TeamCheck")
+        CreateToggle(esp, "Caixas", ESP.Boxes, function(s) ESP.Boxes=s end, "ESP_Boxes")
+        CreateToggle(esp, "Nomes", ESP.Names, function(s) ESP.Names=s end, "ESP_Names")
+        CreateToggle(esp, "Linhas até os jogadores", ESP.Tracers, function(s) ESP.Tracers=s end, "ESP_Tracers")
+        CreateToggle(esp, "Barra de vida", ESP.HealthBar, function(s) ESP.HealthBar=s end, "ESP_HealthBar")
+        CreateSlider(esp, "Distância máxima", 100, 5000, ESP.MaxDistance, function(v) ESP.MaxDistance=v end, "ESP_MaxDistance")
+
+        -- ==================== MOVEMENT TAB ====================
+        local mv = TabContents["Movement"]
+        CreateToggle(mv, "Ativar modificações de movimento", Movement.Enabled, function(s)
+            Movement.Enabled = s
+            if s then SetupMovement()
+            else
+                local ch = LocalPlayer.Character
+                if ch then local h = ch:FindFirstChildOfClass("Humanoid"); if h then h.WalkSpeed=OriginalWalkSpeed; h.JumpPower=OriginalJumpPower end end
+                Movement.SpeedEnabled=false; Movement.JumpEnabled=false; Movement.FlyEnabled=false; Movement.NoClip=false
+                ToggleFly(false)
+            end
+        end, "Movement_Enabled")
+        CreateToggle(mv, "Aumentar velocidade", Movement.SpeedEnabled, function(s) Movement.SpeedEnabled=s; Movement.Enabled=true; SetupMovement() end, "Movement_SpeedEnabled")
+        CreateSlider(mv, "Valor da velocidade", 16, 1000, math.clamp(Movement.SpeedValue,16,1000), function(v) Movement.SpeedValue=v; if Movement.SpeedEnabled then SetupMovement() end end, "Movement_SpeedValue")
+        CreateToggle(mv, "Aumentar força do pulo", Movement.JumpEnabled, function(s) Movement.JumpEnabled=s; Movement.Enabled=true; SetupMovement() end, "Movement_JumpEnabled")
+        CreateSlider(mv, "Força do pulo", 50, 1000, math.clamp(Movement.JumpValue,50,1000), function(v) Movement.JumpValue=v; if Movement.JumpEnabled then SetupMovement() end end, "Movement_JumpValue")
+        CreateToggle(mv, "Voar (WASD + Espaço/Shift)", Movement.FlyEnabled, function(s) Movement.FlyEnabled=s; ToggleFly(s) end, "Movement_FlyEnabled")
+        CreateSlider(mv, "Velocidade de voo", 10, 500, Movement.FlySpeed, function(v) Movement.FlySpeed=v end, "Movement_FlySpeed")
+        CreateToggle(mv, "Atravessar objetos (NoClip)", Movement.NoClip, function(s) Movement.NoClip=s end, "Movement_NoClip")
+        CreateToggle(mv, "Pulo infinito", Movement.InfiniteJump, function(s) Movement.InfiniteJump=s end, "Movement_InfiniteJump")
+        CreateToggle(mv, "Dash / Impulso pra frente", Movement.DashEnabled, function(s) ToggleDash(s) end, "Movement_DashEnabled")
+        CreateSlider(mv, "Velocidade do Dash", 50, 1000, Movement.DashSpeed, function(v) Movement.DashSpeed=v end, "Movement_DashSpeed")
+        
+        CreateToggle(mv, "Rodar boneco (Spin)", Movement.SpinEnabled, function(s) Movement.SpinEnabled=s; ToggleSpin(s) end, "Movement_SpinEnabled")
+        CreateSlider(mv, "Velocidade do Spin", 1, 100, Movement.SpinSpeed, function(v) Movement.SpinSpeed=v end, "Movement_SpinSpeed")
+        
+        CreateSlider(mv, "Deitar / Inclinar (X)", -180, 180, Movement.TiltX, function(v) Movement.TiltX=v end, "Movement_TiltX")
+        CreateSlider(mv, "Inclinar Lado (Z)", -180, 180, Movement.TiltZ, function(v) Movement.TiltZ=v end, "Movement_TiltZ")
+        CreateSlider(mv, "Rodar Eixo (Y)", -180, 180, Movement.TiltY, function(v) Movement.TiltY=v end, "Movement_TiltY")
+
+        -- ==================== TELEPORT TAB ====================
+        local tp = TabContents["Teleport"]
+        CreateToggle(tp, "Ativar Click TP", Teleport.ClickEnabled, function(s) Teleport.ClickEnabled=s end, "Teleport_ClickEnabled")
+        CreateToggle(tp, "Auto Attack (Kill Aura)", Teleport.AutoAttackEnabled, function(s) Teleport.AutoAttackEnabled=s; if s then RunAutoAttack() end end, "Teleport_AutoAttackEnabled")
+        CreateSlider(tp, "Alcance do Auto Attack", 50, 500, Teleport.AutoAttackRange, function(v) Teleport.AutoAttackRange=v end, "Teleport_AutoAttackRange")
+        CreateSlider(tp, "Velocidade do Auto Attack", 10, 100, math.floor(Teleport.AutoAttackSpeed*1000), function(v) Teleport.AutoAttackSpeed=v/1000 end, "Teleport_AutoAttackSpeed")
+        
+        CreateToggle(tp, "Puxar jogadores (Pull)", Teleport.PullEnabled, function(s) 
+            Teleport.PullEnabled = s
+            if s then RunPullPlayers() 
+            else for plr, _ in pairs(PulledPlayers) do ClearPulledPlayer(plr) end end
+        end, "Teleport_PullEnabled")
+        
+        local pullOpts = {"Nenhum"}
+        for _, p in ipairs(Players:GetPlayers()) do if p ~= LocalPlayer then table.insert(pullOpts, p.Name) end end
+        CreateDropdown(tp, "Alvo do Pull", pullOpts, Teleport.PullTarget, function(v) 
+            Teleport.PullTarget = v 
+            for plr, _ in pairs(PulledPlayers) do if plr.Name ~= v then ClearPulledPlayer(plr) end end
+        end, "Teleport_PullTarget")
+
+        local SelTP = nil
+        local tpTitle = Instance.new("TextLabel")
+        tpTitle.Size = UDim2.new(1,0,0,28)
+        tpTitle.BackgroundTransparency = 1
+        tpTitle.Text = "Selecione um jogador para teleportar"
+        tpTitle.TextColor3 = Colors.Text
+        tpTitle.TextSize = 13
+        tpTitle.Font = Enum.Font.GothamSemibold
+        tpTitle.TextXAlignment = Enum.TextXAlignment.Left
+        tpTitle.Parent = tp
+
+        local sBox = Instance.new("TextBox")
+        sBox.Size = UDim2.new(1,0,0,34)
+        sBox.BackgroundColor3 = Colors.ElementBg
+        sBox.BorderSizePixel = 0
+        sBox.PlaceholderText = "Pesquisar jogador..."
+        sBox.Text = ""
+        sBox.TextColor3 = Colors.Text
+        sBox.PlaceholderColor3 = Colors.TextDark
+        sBox.TextSize = 12
+        sBox.Font = Enum.Font.Gotham
+        sBox.ClearTextOnFocus = false
+        sBox.Parent = tp
+        CreateCorner(sBox, UDim.new(0,6))
+
+        local pList = Instance.new("ScrollingFrame")
+        pList.Size = UDim2.new(1,0,0,220)
+        pList.BackgroundColor3 = Colors.ElementBg
+        pList.BorderSizePixel = 0
+        pList.ScrollBarThickness = 4
+        pList.ScrollBarImageColor3 = Colors.Accent
+        pList.CanvasSize = UDim2.new(0,0,0,0)
+        pList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        pList.Parent = tp
+        CreateCorner(pList, UDim.new(0,6))
+        local pPad = Instance.new("UIPadding")
+        pPad.PaddingTop=UDim.new(0,6); pPad.PaddingBottom=UDim.new(0,6); pPad.PaddingLeft=UDim.new(0,6); pPad.PaddingRight=UDim.new(0,6)
+        pPad.Parent = pList
+        local pLay = Instance.new("UIListLayout")
+        pLay.Padding = UDim.new(0,5)
+        pLay.SortOrder = Enum.SortOrder.LayoutOrder
+        pLay.Parent = pList
+
+        local RefreshList
+        local function SelectTP(p) SelTP=p; tpTitle.Text="Selecionado: "..p.Name; RefreshList() end
+        RefreshList = function()
+            for _, ch in ipairs(pList:GetChildren()) do if ch:IsA("TextButton") then ch:Destroy() end end
+            local q = sBox.Text:lower()
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Name:lower():find(q,1,true) then
+                    local b = Instance.new("TextButton")
+                    b.Size = UDim2.new(1,0,0,32)
+                    b.BackgroundColor3 = (p == SelTP) and Colors.Accent or Colors.Background
+                    b.BorderSizePixel = 0
+                    b.Text = p.DisplayName.." (@"..p.Name..")"
+                    b.TextColor3 = Colors.Text
+                    b.TextSize = 11
+                    b.Font = Enum.Font.GothamSemibold
+                    b.Parent = pList
+                    CreateCorner(b, UDim.new(0,5))
+                    b.MouseButton1Click:Connect(function() SelectTP(p) end)
+                end
+            end
+        end
+        sBox:GetPropertyChangedSignal("Text"):Connect(RefreshList)
+        Players.PlayerAdded:Connect(function() task.wait(0.5); RefreshList() end)
+        Players.PlayerRemoving:Connect(function(p)
+            if SelTP == p then SelTP=nil; tpTitle.Text="Selecione um jogador para teleportar" end
+            RefreshList()
+        end)
+
+        local tpBtn = Instance.new("TextButton")
+        tpBtn.Size = UDim2.new(1,0,0,40)
+        tpBtn.BackgroundColor3 = Colors.Success
+        tpBtn.BorderSizePixel = 0
+        tpBtn.Text = "TELEPORTAR ATÉ O JOGADOR"
+        tpBtn.TextColor3 = Colors.Text
+        tpBtn.TextSize = 13
+        tpBtn.Font = Enum.Font.GothamBold
+        tpBtn.Parent = tp
+        CreateCorner(tpBtn, UDim.new(0,6))
+        tpBtn.MouseButton1Click:Connect(function()
+            if not SelTP or not SelTP.Parent then tpTitle.Text = "Selecione um jogador primeiro!"; return end
+            local mc = LocalPlayer.Character
+            local tc = SelTP.Character
+            if not mc or not tc then tpTitle.Text = "Personagem indisponível"; return end
+            local mr = mc:FindFirstChild("HumanoidRootPart")
+            local tr = tc:FindFirstChild("HumanoidRootPart")
+            if not mr or not tr then tpTitle.Text = "HumanoidRootPart ausente"; return end
+            mr.CFrame = tr.CFrame * CFrame.new(0,0,-3)
+            tpTitle.Text = "Teleportado até "..SelTP.Name
+        end)
+        RefreshList()
+
+        -- ==================== SKILLS TAB ====================
+        local sk = TabContents["Skills"]
+        local skHint = Instance.new("TextLabel")
+        skHint.Size = UDim2.new(1,0,0,70)
+        skHint.BackgroundTransparency = 1
+        skHint.Text = "Cada skill tem seu próprio tempo. Adicione, edite ou remova na lista abaixo."
+        skHint.TextColor3 = Colors.TextDark
+        skHint.TextSize = 11
+        skHint.TextWrapped = true
+        skHint.Font = Enum.Font.Gotham
+        skHint.Parent = sk
+
+        local skStatus = Instance.new("TextLabel")
+        skStatus.Size = UDim2.new(1,0,0,26)
+        skStatus.BackgroundTransparency = 1
+        skStatus.Text = "Status: inativo"
+        skStatus.TextColor3 = Colors.TextDark
+        skStatus.TextSize = 12
+        skStatus.Font = Enum.Font.GothamSemibold
+        skStatus.TextXAlignment = Enum.TextXAlignment.Left
+        skStatus.Parent = sk
+
+        local function RefreshStatus()
+            if Skills.NoCooldownEnabled then
+                skStatus.Text = string.format("Status: ativo — delay padrão %.2fs", Skills.PerSkillDelay)
+                skStatus.TextColor3 = Colors.Success
+            else
+                skStatus.Text = "Status: inativo"
+                skStatus.TextColor3 = Colors.TextDark
+            end
+        end
+
+        CreateToggle(sk, "No Cooldown (spam de skills)", Skills.NoCooldownEnabled, function(s)
+            SetNoCooldownState(s)
+            RefreshStatus()
+        end, "Skills_NoCooldownEnabled")
+
+        CreateSlider(sk, "Intervalo do No Cooldown", 1, 50, math.clamp(math.floor(Skills.CooldownInterval*100),1,50), function(v)
+            Skills.CooldownInterval = v/100
+            RefreshStatus()
+        end, "Skills_CooldownInterval")
+
+        local editorFrame = Instance.new("Frame")
+        editorFrame.Size = UDim2.new(1,0,0,340)
+        editorFrame.BackgroundColor3 = Colors.ElementBg
+        editorFrame.BorderSizePixel = 0
+        editorFrame.Parent = sk
+        CreateCorner(editorFrame, UDim.new(0,6))
+
+        local editorTitle = Instance.new("TextLabel")
+        editorTitle.Size = UDim2.new(1,-20,0,22)
+        editorTitle.Position = UDim2.new(0,10,0,6)
+        editorTitle.BackgroundTransparency = 1
+        editorTitle.Text = "Configuração de Skills (tecla + tempo em segundos)"
+        editorTitle.TextColor3 = Colors.Text
+        editorTitle.TextSize = 12
+        editorTitle.Font = Enum.Font.GothamSemibold
+        editorTitle.TextXAlignment = Enum.TextXAlignment.Left
+        editorTitle.Parent = editorFrame
+
+        local defaultDelayLabel = Instance.new("TextLabel")
+        defaultDelayLabel.Size = UDim2.new(0.5,-20,0,18)
+        defaultDelayLabel.Position = UDim2.new(0,10,0,30)
+        defaultDelayLabel.BackgroundTransparency = 1
+        defaultDelayLabel.Text = "Delay padrão (sem ':'):"
+        defaultDelayLabel.TextColor3 = Colors.TextDark
+        defaultDelayLabel.TextSize = 11
+        defaultDelayLabel.Font = Enum.Font.Gotham
+        defaultDelayLabel.TextXAlignment = Enum.TextXAlignment.Left
+        defaultDelayLabel.Parent = editorFrame
+
+        local defaultDelayInput = Instance.new("TextBox")
+        defaultDelayInput.Size = UDim2.new(0,70,0,22)
+        defaultDelayInput.Position = UDim2.new(0.5,-20,0,28)
+        defaultDelayInput.BackgroundColor3 = Colors.Background
+        defaultDelayInput.BorderSizePixel = 0
+        defaultDelayInput.Text = string.format("%.2f", Skills.PerSkillDelay)
+        defaultDelayInput.TextColor3 = Colors.Accent
+        defaultDelayInput.TextSize = 12
+        defaultDelayInput.Font = Enum.Font.GothamBold
+        defaultDelayInput.ClearTextOnFocus = false
+        defaultDelayInput.Parent = editorFrame
+        CreateCorner(defaultDelayInput, UDim.new(0,4))
+
+        local skillsList = Instance.new("ScrollingFrame")
+        skillsList.Size = UDim2.new(1,-20,0,230)
+        skillsList.Position = UDim2.new(0,10,0,56)
+        skillsList.BackgroundColor3 = Colors.Background
+        skillsList.BorderSizePixel = 0
+        skillsList.ScrollBarThickness = 4
+        skillsList.ScrollBarImageColor3 = Colors.Accent
+        skillsList.CanvasSize = UDim2.new(0,0,0,0)
+        skillsList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        skillsList.Parent = editorFrame
+        CreateCorner(skillsList, UDim.new(0,4))
+
+        local listPad = Instance.new("UIPadding")
+        listPad.PaddingTop=UDim.new(0,6); listPad.PaddingBottom=UDim.new(0,6); listPad.PaddingLeft=UDim.new(0,6); listPad.PaddingRight=UDim.new(0,6)
+        listPad.Parent = skillsList
+
+        local listLayout = Instance.new("UIListLayout")
+        listLayout.Padding = UDim.new(0,4)
+        listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        listLayout.Parent = skillsList
+
+        local function ParseEditorString(str)
+            local result = {}
+            for token in string.gmatch(str, "[^,%s]+") do
+                local keyPart, delayPart = token:match("([^:]+):?([^:]*)")
+                if keyPart and keyPart ~= "" then
+                    local delay = tonumber(delayPart)
+                    table.insert(result, { key = string.upper(keyPart), delay = delay })
+                end
+            end
+            return result
+        end
+
+        local function BuildEditorString(entries)
+            local parts = {}
+            for _, e in ipairs(entries) do
+                if e.delay then
+                    table.insert(parts, e.key..":"..string.format("%.2f", e.delay))
+                else
+                    table.insert(parts, e.key)
+                end
+            end
+            return table.concat(parts, ",")
+        end
+
+        local RebuildEditor
+        RebuildEditor = function()
+            for _, ch in ipairs(skillsList:GetChildren()) do
+                if ch:IsA("Frame") then ch:Destroy() end
+            end
+            local entries = ParseEditorString(Skills.SkillKeysStr)
+            for i, entry in ipairs(entries) do
+                local row = Instance.new("Frame")
+                row.Size = UDim2.new(1,0,0,34)
+                row.BackgroundColor3 = Colors.ElementBg
+                row.BorderSizePixel = 0
+                row.Parent = skillsList
+                CreateCorner(row, UDim.new(0,4))
+
+                local keyLabel = Instance.new("TextLabel")
+                keyLabel.Size = UDim2.new(0,60,1,0)
+                keyLabel.Position = UDim2.new(0,8,0,0)
+                keyLabel.BackgroundTransparency = 1
+                keyLabel.Text = entry.key
+                keyLabel.TextColor3 = Colors.Text
+                keyLabel.TextSize = 13
+                keyLabel.Font = Enum.Font.GothamBold
+                keyLabel.TextXAlignment = Enum.TextXAlignment.Left
+                keyLabel.Parent = row
+
+                local delayLabel2 = Instance.new("TextLabel")
+                delayLabel2.Size = UDim2.new(0,80,1,0)
+                delayLabel2.Position = UDim2.new(0,70,0,0)
+                delayLabel2.BackgroundTransparency = 1
+                delayLabel2.Text = "tempo (s):"
+                delayLabel2.TextColor3 = Colors.TextDark
+                delayLabel2.TextSize = 11
+                delayLabel2.Font = Enum.Font.Gotham
+                delayLabel2.TextXAlignment = Enum.TextXAlignment.Left
+                delayLabel2.Parent = row
+
+                local delayInput = Instance.new("TextBox")
+                delayInput.Size = UDim2.new(0,70,0,26)
+                delayInput.Position = UDim2.new(0,150,0.5,-13)
+                delayInput.BackgroundColor3 = Colors.Background
+                delayInput.BorderSizePixel = 0
+                delayInput.Text = entry.delay and string.format("%.2f", entry.delay) or ""
+                delayInput.PlaceholderText = "padrão"
+                delayInput.TextColor3 = Colors.Accent
+                delayInput.TextSize = 12
+                delayInput.Font = Enum.Font.GothamBold
+                delayInput.ClearTextOnFocus = false
+                delayInput.Parent = row
+                CreateCorner(delayInput, UDim.new(0,4))
+                delayInput.FocusLost:Connect(function()
+                    local v = tonumber(delayInput.Text)
+                    if v and v >= 0.01 then
+                        entry.delay = v
+                        delayInput.Text = string.format("%.2f", v)
+                    else
+                        entry.delay = nil
+                        delayInput.Text = ""
+                    end
+                    Skills.SkillKeysStr = BuildEditorString(entries)
+                    RefreshStatus()
+                    SaveCurrentConfig()
+                end)
+
+                local removeBtn = Instance.new("TextButton")
+                removeBtn.Size = UDim2.new(0,28,0,26)
+                removeBtn.Position = UDim2.new(1,-36,0.5,-13)
+                removeBtn.BackgroundColor3 = Color3.fromRGB(180,40,40)
+                removeBtn.BorderSizePixel = 0
+                removeBtn.Text = "X"
+                removeBtn.TextColor3 = Colors.Text
+                removeBtn.TextSize = 13
+                removeBtn.Font = Enum.Font.GothamBold
+                removeBtn.Parent = row
+                CreateCorner(removeBtn, UDim.new(0,4))
+                removeBtn.MouseButton1Click:Connect(function()
+                    table.remove(entries, i)
+                    Skills.SkillKeysStr = BuildEditorString(entries)
+                    RebuildEditor()
+                    RefreshStatus()
+                    SaveCurrentConfig()
+                end)
+            end
+        end
+
+        local addFrame = Instance.new("Frame")
+        addFrame.Size = UDim2.new(1,0,0,38)
+        addFrame.Position = UDim2.new(0,10,0,296)
+        addFrame.BackgroundColor3 = Colors.Background
+        addFrame.BorderSizePixel = 0
+        addFrame.Parent = editorFrame
+        CreateCorner(addFrame, UDim.new(0,4))
+
+        local addKeyInput = Instance.new("TextBox")
+        addKeyInput.Size = UDim2.new(0,60,0,26)
+        addKeyInput.Position = UDim2.new(0,6,0.5,-13)
+        addKeyInput.BackgroundColor3 = Colors.ElementBg
+        addKeyInput.BorderSizePixel = 0
+        addKeyInput.Text = ""
+        addKeyInput.PlaceholderText = "Z"
+        addKeyInput.TextColor3 = Colors.Text
+        addKeyInput.TextSize = 13
+        addKeyInput.Font = Enum.Font.GothamBold
+        addKeyInput.ClearTextOnFocus = false
+        addKeyInput.Parent = addFrame
+        CreateCorner(addKeyInput, UDim.new(0,4))
+
+        local addDelayInput = Instance.new("TextBox")
+        addDelayInput.Size = UDim2.new(0,70,0,26)
+        addDelayInput.Position = UDim2.new(0,74,0.5,-13)
+        addDelayInput.BackgroundColor3 = Colors.ElementBg
+        addDelayInput.BorderSizePixel = 0
+        addDelayInput.Text = ""
+        addDelayInput.PlaceholderText = "tempo"
+        addDelayInput.TextColor3 = Colors.Accent
+        addDelayInput.TextSize = 12
+        addDelayInput.Font = Enum.Font.GothamBold
+        addDelayInput.ClearTextOnFocus = false
+        addDelayInput.Parent = addFrame
+        CreateCorner(addDelayInput, UDim.new(0,4))
+
+        local addBtn = Instance.new("TextButton")
+        addBtn.Size = UDim2.new(0,70,0,26)
+        addBtn.Position = UDim2.new(0,150,0.5,-13)
+        addBtn.BackgroundColor3 = Colors.Success
+        addBtn.BorderSizePixel = 0
+        addBtn.Text = "+ ADD"
+        addBtn.TextColor3 = Colors.Text
+        addBtn.TextSize = 12
+        addBtn.Font = Enum.Font.GothamBold
+        addBtn.Parent = addFrame
+        CreateCorner(addBtn, UDim.new(0,4))
+        addBtn.MouseButton1Click:Connect(function()
+            local keyPart = string.upper(string.gsub(addKeyInput.Text, "%s", ""))
+            if keyPart == "" then return end
+            local delay = tonumber(addDelayInput.Text)
+            if delay and delay < 0.01 then delay = nil end
+            local entries = ParseEditorString(Skills.SkillKeysStr)
+            table.insert(entries, { key = keyPart, delay = delay })
+            Skills.SkillKeysStr = BuildEditorString(entries)
+            addKeyInput.Text = ""
+            addDelayInput.Text = ""
+            RebuildEditor()
+            RefreshStatus()
+            SaveCurrentConfig()
+        end)
+
+        defaultDelayInput.FocusLost:Connect(function()
+            local v = tonumber(defaultDelayInput.Text)
+            if v and v >= 0.01 then
+                Skills.PerSkillDelay = v
+                defaultDelayInput.Text = string.format("%.2f", v)
+                RefreshStatus()
+                SaveCurrentConfig()
+            else
+                defaultDelayInput.Text = string.format("%.2f", Skills.PerSkillDelay)
+            end
+        end)
+
+        RebuildEditor()
+
+        local resetNow = Instance.new("TextButton")
+        resetNow.Size = UDim2.new(1,0,0,40)
+        resetNow.BackgroundColor3 = Colors.Accent
+        resetNow.BorderSizePixel = 0
+        resetNow.Text = "DISPARAR SKILLS AGORA (UMA VEZ)"
+        resetNow.TextColor3 = Colors.Text
+        resetNow.TextSize = 13
+        resetNow.Font = Enum.Font.GothamBold
+        resetNow.Parent = sk
+        CreateCorner(resetNow, UDim.new(0,6))
+        resetNow.MouseButton1Click:Connect(function()
+            if #ParseSkillKeys(Skills.SkillKeysStr, Skills.PerSkillDelay) == 0 then
+                skStatus.Text = "Nenhuma skill configurada"
+                skStatus.TextColor3 = Colors.Warning
+                task.delay(1.5, RefreshStatus)
+                return
+            end
+            local wasEnabled = Skills.NoCooldownEnabled
+            local wasRunning = Skills.LoopRunning
+            Skills.LoopRunning = true
+            Skills.NoCooldownEnabled = true
+            local entries = ParseSkillKeys(Skills.SkillKeysStr, Skills.PerSkillDelay)
+            for _, entry in ipairs(entries) do
+                pcall(function()
+                    VirtualInputManager:SendKeyEvent(true, entry.keyCode, false, game)
+                    task.wait(entry.delay)
+                    VirtualInputManager:SendKeyEvent(false, entry.keyCode, false, game)
+                end)
+                task.wait(entry.delay)
+            end
+            Skills.NoCooldownEnabled = wasEnabled
+            Skills.LoopRunning = wasRunning
+            skStatus.Text = "Skills disparadas com delays individuais"
+            skStatus.TextColor3 = Colors.Warning
+            task.delay(1.5, RefreshStatus)
+        end)
+
+        RefreshStatus()
+
+        -- ==================== AIMBOT SKILLS TAB ====================
+        local asTab = TabContents["Aimbot Skills"]
+
+        local asHint = Instance.new("TextLabel")
+        asHint.Size = UDim2.new(1,0,0,50)
+        asHint.BackgroundTransparency = 1
+        asHint.Text = "Ativa as skills (Z, X, C, V, F) automaticamente no inimigo mais próximo, usando o hook do mouse para garantir o acerto."
+        asHint.TextColor3 = Colors.TextDark
+        asHint.TextSize = 11
+        asHint.TextWrapped = true
+        asHint.Font = Enum.Font.Gotham
+        asHint.Parent = asTab
+
+        CreateToggle(asTab, "Ativar Aimbot Skills", AimbotSkills.Enabled, function(s)
+            AimbotSkills.Enabled = s
+            if s then AimbotSkills_Start() else AimbotSkills_Stop() end
+        end, "AimbotSkills_Enabled")
+
+        CreateDropdown(asTab, "Tipo de Arma", {"Melee", "Sword", "Gun"}, AimbotSkills.Weapon, function(v)
+            AimbotSkills.Weapon = v
+        end, "AimbotSkills_Weapon")
+
+        CreateSlider(asTab, "Alcance Aimbot", 50, 500, AimbotSkills.Range, function(v)
+            AimbotSkills.Range = v
+        end, "AimbotSkills_Range")
+
+        CreateSlider(asTab, "Delay entre Skills", 10, 100, math.floor(AimbotSkills.Delay * 1000), function(v)
+            AimbotSkills.Delay = v / 1000
+        end, "AimbotSkills_Delay")
+
+        CreateToggle(asTab, "Usar Skill Z", AimbotSkills.Skills.Z, function(s) AimbotSkills.Skills.Z = s end, "AimbotSkills_Z")
+        CreateToggle(asTab, "Usar Skill X", AimbotSkills.Skills.X, function(s) AimbotSkills.Skills.X = s end, "AimbotSkills_X")
+        CreateToggle(asTab, "Usar Skill C", AimbotSkills.Skills.C, function(s) AimbotSkills.Skills.C = s end, "AimbotSkills_C")
+        CreateToggle(asTab, "Usar Skill V", AimbotSkills.Skills.V, function(s) AimbotSkills.Skills.V = s end, "AimbotSkills_V")
+        CreateToggle(asTab, "Usar Skill F", AimbotSkills.Skills.F, function(s) AimbotSkills.Skills.F = s end, "AimbotSkills_F")
+
+        -- ==================== PERFORMANCE TAB ====================
+        local perf = TabContents["Performance"]
+        local perfHint = Instance.new("TextLabel")
+        perfHint.Size = UDim2.new(1,0,0,60)
+        perfHint.BackgroundTransparency = 1
+        perfHint.Text = "O End Lag e a Animação são corrigidos por tracking de AnimationTrack. O Anti Camera Lock destrava a câmera se o alvo morrer."
+        perfHint.TextColor3 = Colors.TextDark
+        perfHint.TextSize = 11
+        perfHint.TextWrapped = true
+        perfHint.Font = Enum.Font.Gotham
+        perfHint.Parent = perf
+
+        local perfStatus = Instance.new("TextLabel")
+        perfStatus.Size = UDim2.new(1,0,0,26)
+        perfStatus.BackgroundTransparency = 1
+        perfStatus.Text = "Status: padrão"
+        perfStatus.TextColor3 = Colors.TextDark
+        perfStatus.TextSize = 12
+        perfStatus.Font = Enum.Font.GothamSemibold
+        perfStatus.TextXAlignment = Enum.TextXAlignment.Left
+        perfStatus.Parent = perf
+
+        local function RefreshPerfStatus()
+            local parts = {}
+            if Performance.InstantSkillActive then table.insert(parts, "Instant") end
+            if Performance.NoAnimActive then table.insert(parts, "Sem Anim") end
+            if Performance.AntiCamActive then table.insert(parts, "Anti-Cam") end
+            if #parts == 0 then
+                perfStatus.Text = "Status: padrão"
+                perfStatus.TextColor3 = Colors.TextDark
+            else
+                perfStatus.Text = "Status: "..table.concat(parts, " | ")
+                perfStatus.TextColor3 = Colors.Success
+            end
+        end
+
+        CreateToggle(perf, "Ativar Instant Skill (corta End Lag)", Performance.InstantSkillActive, function(s)
+            Performance.InstantSkillActive = s
+            RefreshPerfStatus()
+        end, "Performance_InstantSkill")
+
+        CreateToggle(perf, "Remover Animação de Skill", Performance.NoAnimActive, function(s)
+            Performance.NoAnimActive = s
+            RefreshPerfStatus()
+        end, "Performance_NoAnim")
+
+        CreateToggle(perf, "Anti Camera Lock", Performance.AntiCamActive, function(s)
+            Performance.AntiCamActive = s
+            RefreshPerfStatus()
+        end, "Performance_AntiCam")
+
+        local PROTECTED_IDS = {
+            "3367846730", "3367787621", "5119308351", "5119309535"
+        }
+
+        local function IsProtected(animId)
+            if type(animId) ~= "string" then return false end
+            for _, id in ipairs(PROTECTED_IDS) do
+                if string.find(animId, id) then return true end
+            end
+            return false
+        end
+
+        task.spawn(function()
+            while task.wait() do
+                if Performance.InstantSkillActive or Performance.NoAnimActive then
+                    local char = LocalPlayer.Character
+                    if char then
+                        local humanoid = char:FindFirstChildOfClass("Humanoid")
+                        if humanoid then
+                            for _, track in ipairs(humanoid:GetPlayingAnimationTracks()) do
+                                if not IsProtected(track.Animation.AnimationId) then
+                                    if Performance.InstantSkillActive then track:AdjustSpeed(100) end
+                                    if Performance.NoAnimActive then track:AdjustWeight(0) end
+                                end
+                            end
+                        end
+                    end
+                end
+                if Performance.AntiCamActive then
+                    local subject = Workspace.CurrentCamera.CameraSubject
+                    local char = LocalPlayer.Character
+                    if subject and char then
+                        local isMyChar = (subject == char or subject.Parent == char)
+                        local hasHumanoid = subject:FindFirstChildOfClass("Humanoid")
+                        if not isMyChar or not hasHumanoid then
+                            local myHumanoid = char:FindFirstChildOfClass("Humanoid")
+                            if myHumanoid then
+                                Workspace.CurrentCamera.CameraSubject = myHumanoid
+                                Workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
+                            end
+                        end
+                    end
+                end
+            end
+        end)
+
+        RefreshPerfStatus()
+
+        -- ==================== DESEMPENHO TAB (Fog) ====================
+        local des = TabContents["Desempenho"]
+        local desHint = Instance.new("TextLabel")
+        desHint.Size = UDim2.new(1,0,0,60)
+        desHint.BackgroundTransparency = 1
+        desHint.Text = "Ajustes visuais locais: remover neblina e reduzir efeitos/sombras para aliviar o processamento. Isso não força o carregamento de partes distantes do mapa; a distância de streaming depende das configurações do jogo no Studio."
+        desHint.TextColor3 = Colors.TextDark
+        desHint.TextSize = 11
+        desHint.TextWrapped = true
+        desHint.Font = Enum.Font.Gotham
+        desHint.Parent = des
+
+        local desStatus = Instance.new("TextLabel")
+        desStatus.Size = UDim2.new(1,0,0,26)
+        desStatus.BackgroundTransparency = 1
+        desStatus.Text = "Status: fog ativo"
+        desStatus.TextColor3 = Colors.TextDark
+        desStatus.TextSize = 12
+        desStatus.Font = Enum.Font.GothamSemibold
+        desStatus.TextXAlignment = Enum.TextXAlignment.Left
+        desStatus.Parent = des
+
+        local function RefreshDesStatus()
+            if Desempenho.FogDisabled then
+                desStatus.Text = "Status: fog desativado"
+                desStatus.TextColor3 = Colors.Success
+            else
+                desStatus.Text = "Status: fog ativo"
+                desStatus.TextColor3 = Colors.TextDark
+            end
+        end
+
+        CreateToggle(des, "Desativar Fog", Desempenho.FogDisabled, function(s)
+            Desempenho.FogDisabled = s
+            ApplyFog(s)
+            RefreshDesStatus()
+        end, "Performance_FogDisabled")
+
+        CreateToggle(des, "Modo gráficos leve (menos efeitos e sombras)", Desempenho.GraphicsMode, function(s)
+            ApplyGraphicsMode(s)
+        end, "Performance_GraphicsMode")
+
+        RefreshDesStatus()
+
+        -- ==================== REMOVER TAB (BONECO INTERATIVO) ====================
+        local rem = TabContents["Remover"]
+        local remHint = Instance.new("TextLabel")
+        remHint.Size = UDim2.new(1,0,0,60)
+        remHint.BackgroundTransparency = 1
+        remHint.Text = "Clique no boneco para remover ou restaurar partes do seu personagem. (A mudança é local, só você vê)."
+        remHint.TextColor3 = Colors.TextDark
+        remHint.TextSize = 11
+        remHint.TextWrapped = true
+        remHint.Font = Enum.Font.Gotham
+        remHint.Parent = rem
+
+        local Mannequin = Instance.new("Frame")
+        Mannequin.Size = UDim2.new(0,220,0,300)
+        Mannequin.Position = UDim2.new(0.5,-110,0,0)
+        Mannequin.BackgroundTransparency = 1
+        Mannequin.Parent = rem
+
+        local function CreateBodyPart(name, size, pos, color)
+            local btn = Instance.new("TextButton")
+            btn.Name = name
+            btn.Size = size
+            btn.Position = pos
+            btn.BackgroundColor3 = color
+            btn.BorderSizePixel = 1
+            btn.BorderColor3 = Color3.fromRGB(0,0,0)
+            btn.Text = ""
+            btn.AutoButtonColor = false
+            btn.Parent = Mannequin
+            CreateCorner(btn, UDim.new(0,6))
+            
+            btn.MouseEnter:Connect(function() btn.BackgroundColor3 = btn.BackgroundColor3:Lerp(Color3.fromRGB(255,50,50), 0.3) end)
+            btn.MouseLeave:Connect(function() btn.BackgroundColor3 = btn.BackgroundColor3:Lerp(Color3.fromRGB(255,50,50), -0.3) end)
+            
+            btn.MouseButton1Click:Connect(function()
+                local char = LocalPlayer.Character
+                if not char then return end
+                local part = char:FindFirstChild(name)
+                if part then
+                    part:Destroy()
+                else
+                    local found = false
+                    if name == "Left Arm" then
+                        for _, n in ipairs({"LeftUpperArm", "LeftLowerArm"}) do
+                            local p = char:FindFirstChild(n)
+                            if p then p:Destroy(); found = true end
+                        end
+                    elseif name == "Right Arm" then
+                        for _, n in ipairs({"RightUpperArm", "RightLowerArm"}) do
+                            local p = char:FindFirstChild(n)
+                            if p then p:Destroy(); found = true end
+                        end
+                    elseif name == "Left Leg" then
+                        for _, n in ipairs({"LeftUpperLeg", "LeftLowerLeg"}) do
+                            local p = char:FindFirstChild(n)
+                            if p then p:Destroy(); found = true end
+                        end
+                    elseif name == "Right Leg" then
+                        for _, n in ipairs({"RightUpperLeg", "RightLowerLeg"}) do
+                            local p = char:FindFirstChild(n)
+                            if p then p:Destroy(); found = true end
+                        end
+                    elseif name == "Torso" then
+                        for _, n in ipairs({"UpperTorso", "LowerTorso"}) do
+                            local p = char:FindFirstChild(n)
+                            if p then p:Destroy(); found = true end
+                        end
+                    end
+                end
+            end)
+            return btn
+        end
+
+        local Cor = Color3.fromRGB(200,200,200)
+        local CorAccent = Color3.fromRGB(150,150,150)
+
+        CreateBodyPart("Head", UDim2.new(0,60,0,60), UDim2.new(0.5,-30,0,0), Cor)
+        CreateBodyPart("Torso", UDim2.new(0,80,0,80), UDim2.new(0.5,-40,0,70), CorAccent)
+        CreateBodyPart("Left Arm", UDim2.new(0,25,0,80), UDim2.new(0.5,-70,0,70), Cor)
+        CreateBodyPart("Right Arm", UDim2.new(0,25,0,80), UDim2.new(0.5,45,0,70), Cor)
+        CreateBodyPart("Left Leg", UDim2.new(0,30,0,80), UDim2.new(0.5,-35,0,160), Cor)
+        CreateBodyPart("Right Leg", UDim2.new(0,30,0,80), UDim2.new(0.5,5,0,160), Cor)
+
+        local resetBodyBtn = Instance.new("TextButton")
+        resetBodyBtn.Size = UDim2.new(0,220,0,30)
+        resetBodyBtn.Position = UDim2.new(0.5,-110,0,260)
+        resetBodyBtn.BackgroundColor3 = Colors.Success
+        resetBodyBtn.BorderSizePixel = 0
+        resetBodyBtn.Text = "RESTAURAR TUDO (Respawn)"
+        resetBodyBtn.TextColor3 = Colors.Text
+        resetBodyBtn.TextSize = 12
+        resetBodyBtn.Font = Enum.Font.GothamBold
+        resetBodyBtn.Parent = Mannequin
+        CreateCorner(resetBodyBtn, UDim.new(0,6))
+        resetBodyBtn.MouseButton1Click:Connect(function()
+            LocalPlayer.Character:BreakJoints()
+        end)
+
+        -- ==================== AUTO SHOT TAB ====================
+        local autoShootTab = TabContents["Auto Shot"]
+
+        local asHint = Instance.new("TextLabel")
+        asHint.Size = UDim2.new(1,0,0,50)
+        asHint.BackgroundTransparency = 1
+        asHint.Text = "Selecione as armas abaixo. O script vai puxar o inimigo mais próximo e atirar automaticamente."
+        asHint.TextColor3 = Colors.TextDark
+        asHint.TextSize = 11
+        asHint.TextWrapped = true
+        asHint.Font = Enum.Font.Gotham
+        asHint.Parent = autoShootTab
+
+        CreateToggle(autoShootTab, "Ativar Auto Shoot", AutoShoot.Enabled, function(s)
+            AutoShoot.Enabled = s
+            if s and AutoShoot_CurrentTool and AutoShoot.SelectedTools[AutoShoot_CurrentTool.Name] then
+                AutoShoot_Start(AutoShoot_CurrentTool)
+            else
+                AutoShoot_Stop()
+            end
+        end, "AutoShoot_Enabled")
+
+        local refreshBtn = Instance.new("TextButton")
+        refreshBtn.Size = UDim2.new(1,0,0,30)
+        refreshBtn.BackgroundColor3 = Colors.ElementBg
+        refreshBtn.BorderSizePixel = 0
+        refreshBtn.Text = "Atualizar Armas"
+        refreshBtn.TextColor3 = Colors.Text
+        refreshBtn.Font = Enum.Font.GothamBold
+        refreshBtn.TextSize = 12
+        refreshBtn.Parent = autoShootTab
+        CreateCorner(refreshBtn, UDim.new(0,6))
+        
+        local asScroll = Instance.new("ScrollingFrame")
+        asScroll.Size = UDim2.new(1,0,0,150)
+        asScroll.BackgroundColor3 = Colors.ElementBg
+        asScroll.BorderSizePixel = 0
+        asScroll.ScrollBarThickness = 4
+        asScroll.ScrollBarImageColor3 = Colors.Accent
+        asScroll.CanvasSize = UDim2.new(0,0,0,0)
+        asScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        asScroll.Parent = autoShootTab
+        CreateCorner(asScroll, UDim.new(0,6))
+        local asScrollPad = Instance.new("UIPadding")
+        asScrollPad.PaddingTop = UDim.new(0,6); asScrollPad.PaddingBottom = UDim.new(0,6); asScrollPad.PaddingLeft = UDim.new(0,6); asScrollPad.PaddingRight = UDim.new(0,6)
+        asScrollPad.Parent = asScroll
+        local asScrollLayout = Instance.new("UIListLayout")
+        asScrollLayout.Padding = UDim.new(0,5)
+        asScrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        asScrollLayout.Parent = asScroll
+
+        local function RefreshAutoShootItems()
+            for _, child in ipairs(asScroll:GetChildren()) do
+                if child:IsA("TextButton") then child:Destroy() end
+            end
+            local tools = {}
+            if LocalPlayer.Character then
+                for _, v in ipairs(LocalPlayer.Character:GetChildren()) do
+                    if v:IsA("Tool") then tools[v.Name] = true end
+                end
+            end
+            if LocalPlayer:FindFirstChild("Backpack") then
+                for _, v in ipairs(LocalPlayer.Backpack:GetChildren()) do
+                    if v:IsA("Tool") then tools[v.Name] = true end
+                end
+            end
+            
+            for toolName, _ in pairs(tools) do
+                local btn = Instance.new("TextButton")
+                btn.Size = UDim2.new(1,0,0,25)
+                btn.BackgroundColor3 = AutoShoot.SelectedTools[toolName] and Color3.fromRGB(0,100,0) or Colors.Background
+                btn.BorderSizePixel = 0
+                btn.Text = toolName
+                btn.TextColor3 = Colors.Text
+                btn.Font = Enum.Font.Code
+                btn.TextSize = 12
+                btn.Parent = asScroll
+                CreateCorner(btn, UDim.new(0,4))
+                
+                btn.MouseButton1Click:Connect(function()
+                    AutoShoot.SelectedTools[toolName] = not AutoShoot.SelectedTools[toolName]
+                    btn.BackgroundColor3 = AutoShoot.SelectedTools[toolName] and Color3.fromRGB(0,100,0) or Colors.Background
+                    
+                    if AutoShoot_CurrentTool and AutoShoot_CurrentTool.Name == toolName then
+                        if AutoShoot.SelectedTools[toolName] and AutoShoot.Enabled then
+                            AutoShoot_Start(AutoShoot_CurrentTool)
+                        else
+                            AutoShoot_Stop()
+                        end
+                    end
+                    SaveCurrentConfig()
+                end)
+            end
+        end
+
+        refreshBtn.MouseButton1Click:Connect(RefreshAutoShootItems)
+        
+        CreateSlider(autoShootTab, "Alcance (Studs)", 50, 1000, AutoShoot.Range, function(v) AutoShoot.Range = v end, "AutoShoot_Range")
+        CreateSlider(autoShootTab, "Delay (s)", 0.01, 1.0, AutoShoot.Delay, function(v) AutoShoot.Delay = v end, "AutoShoot_Delay")
+        CreateSlider(autoShootTab, "Charge (s)", 0.01, 1.0, AutoShoot.ChargeTime, function(v) AutoShoot.ChargeTime = v end, "AutoShoot_ChargeTime")
+
+        task.spawn(function() task.wait(1) RefreshAutoShootItems() end)
+
+        -- ==================== ATALHOS TAB ====================
+        local at = TabContents["Atalhos"]
+        local hint = Instance.new("TextLabel")
+        hint.Size = UDim2.new(1,0,0,50)
+        hint.BackgroundTransparency = 1
+        hint.Text = "Clique em DEFINIR TECLA e pressione uma tecla. Teclas usadas pelo NC de Skills são bloqueadas aqui para evitar conflito."
+        hint.TextColor3 = Colors.Text
+        hint.TextSize = 11
+        hint.TextWrapped = true
+        hint.Font = Enum.Font.Gotham
+        hint.Parent = at
+
+        local shortcutStatus = Instance.new("TextLabel")
+        shortcutStatus.Size = UDim2.new(1,0,0,22)
+        shortcutStatus.BackgroundTransparency = 1
+        shortcutStatus.Text = ""
+        shortcutStatus.TextColor3 = Colors.Warning
+        shortcutStatus.TextSize = 11
+        shortcutStatus.Font = Enum.Font.GothamSemibold
+        shortcutStatus.TextXAlignment = Enum.TextXAlignment.Left
+        shortcutStatus.Parent = at
+
+        local resetShortcutsBtn = Instance.new("TextButton")
+        resetShortcutsBtn.Size = UDim2.new(1,0,0,38)
+        resetShortcutsBtn.BackgroundColor3 = Color3.fromRGB(180,40,40)
+        resetShortcutsBtn.BorderSizePixel = 0
+        resetShortcutsBtn.Text = "REDEFINIR TODOS OS ATALHOS"
+        resetShortcutsBtn.TextColor3 = Colors.Text
+        resetShortcutsBtn.TextSize = 12
+        resetShortcutsBtn.Font = Enum.Font.GothamBold
+        resetShortcutsBtn.Parent = at
+        CreateCorner(resetShortcutsBtn, UDim.new(0,6))
+
+        local function ClearAllBindings()
+            for _, entry in pairs(ShortcutBindings) do
+                if entry.conn then pcall(function() entry.conn:Disconnect() end) end
+            end
+            ShortcutBindings = {}
+        end
+
+        resetShortcutsBtn.MouseButton1Click:Connect(function()
+            ClearAllBindings()
+            shortcutStatus.Text = "Atalhos redefinidos."
+            shortcutStatus.TextColor3 = Colors.Warning
+            task.delay(2, function() shortcutStatus.Text = "" end)
+        end)
+
+        -- ==================== SETTINGS TAB ====================
+        local st = TabContents["Settings"]
+        local saveBtn = Instance.new("TextButton")
+        saveBtn.Size = UDim2.new(1,0,0,38)
+        saveBtn.BackgroundColor3 = Colors.Success
+        saveBtn.BorderSizePixel = 0
+        saveBtn.Text = "SALVAR CONFIGURAÇÕES"
+        saveBtn.TextColor3 = Colors.Text
+        saveBtn.TextSize = 12
+        saveBtn.Font = Enum.Font.GothamBold
+        saveBtn.Parent = st
+        CreateCorner(saveBtn, UDim.new(0,6))
+        saveBtn.MouseButton1Click:Connect(function()
+            SaveCurrentConfig()
+            saveBtn.Text = "SALVO!"
+            task.delay(1, function() saveBtn.Text = "SALVAR CONFIGURAÇÕES" end)
+        end)
+
+        local resetBtn = Instance.new("TextButton")
+        resetBtn.Size = UDim2.new(1,0,0,38)
+        resetBtn.BackgroundColor3 = Colors.ElementBg
+        resetBtn.BorderSizePixel = 0
+        resetBtn.Text = "RESETAR CONFIGURAÇÕES"
+        resetBtn.TextColor3 = Colors.Text
+        resetBtn.TextSize = 12
+        resetBtn.Font = Enum.Font.GothamBold
+        resetBtn.Parent = st
+        CreateCorner(resetBtn, UDim.new(0,6))
+        resetBtn.MouseButton1Click:Connect(function()
+            SavedConfig = SaveSystem.DefaultConfig
+            SaveSystem:Save(SavedConfig)
+            ScreenGui:Destroy()
+            task.wait(0.5)
+            CreateInterface()
+            resetBtn.Text = "RESETADO!"
+            task.delay(1, function() resetBtn.Text = "RESETAR CONFIGURAÇÕES" end)
+        end)
+
+        local verLabel = Instance.new("TextLabel")
+        verLabel.Size = UDim2.new(1,0,0,30)
+        verLabel.BackgroundTransparency = 1
+        verLabel.Text = "Mokuro Hub v80 (Aimbot Skills)"
+        verLabel.TextColor3 = Colors.TextDark
+        verLabel.TextSize = 12
+        verLabel.Font = Enum.Font.Gotham
+        verLabel.Parent = st
+
+        -- Loop Principal
+        Connection = RunService.RenderStepped:Connect(function()
+            pcall(ApplyAimAssist)
+            pcall(UpdateESP)
+            pcall(UpdateMovement)
+            pcall(UpdateHitboxes)
+            if Movement.InfiniteJump then
+                local char = LocalPlayer.Character
+                if char then
+                    local hum = char:FindFirstChildOfClass("Humanoid")
+                    if hum and hum:GetState() == Enum.HumanoidStateType.Freefall then
+                        hum:ChangeState(Enum.HumanoidStateType.Jumping)
+                    end
+                end
+            end
+        end)
+
+        Players.PlayerAdded:Connect(CreateESP)
+        Players.PlayerRemoving:Connect(RemoveESP)
+        for _, p in ipairs(Players:GetPlayers()) do CreateESP(p) end
+    end)
+
+    if not ok then
+        warn("[Mokuro Hub] Erro ao criar interface: " .. tostring(err))
+        Env.ESPMokuroRunning = nil
+    end
+end
+
 task.spawn(function()
-local t1=t2=t3=t4=0
-while Rn and G.Parent do
-local nw=tick()
-if C.En and not C.Pa then
-if nw-t1>=C.Scan then t1=nw Ca=SC()end
-if nw-t2>=C.KDK then t2=nw pcall(CKD)end
-if nw-t3>=.2 then t3=nw
-local n=GN()
-if n then Tg.Text="Alvo:"..n.Name CT=n CTR=n:FindFirstChild("HumanoidRootPart")
-else Tg.Text="Alvo:-"CT=nil CTR=nil end end
-if nw-t4>=C.SkI then t4=nw pcall(DS)end
-elseif not C.En then Ca={}end
-task.wait(.03)end end)
-U.InputBegan:Connect(function(i,gp)if i.KeyCode==Enum.KeyCode.Delete then
-if F.Size.Y.Offset>100 then
-for _,c in ipairs(F:GetChildren())do if c~=Tt and c:IsA("GuiObject")then c.Visible=false end end
-F.Size=UDim2.fromOffset(280,36)Tt.Text="AD v23 (DEL)"
-else for _,c in ipairs(F:GetChildren())do if c:IsA("GuiObject")then c.Visible=true end end
-F.Size=UDim2.fromOffset(280,440)Tt.Text="AD v23 [DEL]"end end end)
-Tg1.MouseButton1Click:Connect(function()
-C.En=not C.En
-if C.En then
-Tg1.Text="PARAR"Tg1.BackgroundColor3=Color3.fromRGB(170,55,55)St.Text="Status: Ativo"
-CT=nil CTR=nil Ca={}RB=0 CBk=0 LR=tick()
-SH()SA()SIK()if C.CD then SCD()end
-else Tg1.Text="INICIAR"Tg1.BackgroundColor3=Color3.fromRGB(40,160,90)St.Text="Status: OFF"
-TH()TA()TIK()CT=nil CTR=nil end end)
-PB.MouseButton1Click:Connect(function()
-C.Pa=not C.Pa
-if C.Pa then PB.Text="RETOMAR"PB.BackgroundColor3=Color3.fromRGB(40,160,90)St.Text="Status: PAUSADO"CT=nil CTR=nil
-else PB.Text="PAUSAR"PB.BackgroundColor3=Color3.fromRGB(200,130,40)St.Text="Status: Ativo"end end)
-PrB.MouseButton1Click:Connect(function()
-local o={"SAFE","FAST","MAX","TURBO"}local i=1
-for j,n in ipairs(o)do if n==C.Preset then i=j break end end
-i=i+1 if i>#o then i=1 end AP(o[i])PrB.Text="PRESET: "..C.Preset end)
-IKB.MouseButton1Click:Connect(function()
-C.IK=not C.IK IKB.Text="IK: "..(C.IK and"ON"or"OFF")
-IKB.BackgroundColor3=C.IK and Color3.fromRGB(255,80,255)or Color3.fromRGB(80,80,80)end)
-SKB.MouseButton1Click:Connect(function()
-C.Sk=not C.Sk SKB.Text="SKILL: "..(C.Sk and"ON"or"OFF")
-SKB.BackgroundColor3=C.Sk and Color3.fromRGB(60,110,180)or Color3.fromRGB(70,70,80)end)
-CDB.MouseButton1Click:Connect(function()
-C.CD=not C.CD CDB.Text="CD: "..(C.CD and"ON"or"OFF")
-CDB.BackgroundColor3=C.CD and Color3.fromRGB(200,100,40)or Color3.fromRGB(80,80,80)end)
-CB.MouseButton1Click:Connect(function()
-Ig={}Tr={}IKS={}IKT=0 IKR2=0 IKC=0
-IK1.Text="IK:0/0 T:0 R:0"Vd.Text="Limpo"end)
-KB.MouseButton1Click:Connect(function()
-Rn=false TH()TA()TCD()TIK()pcall(function()G:Destroy()end)end)
+    CreateInterface()
+    UserInputService.InputBegan:Connect(function(input, gp)
+        if gp then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            IsShooting = true
+            LastClickTime = tick()
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            IsShooting = false
+        end
+    end)
+    print("[Mokuro Hub] Carregado com sucesso!")
+end)
