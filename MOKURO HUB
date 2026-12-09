@@ -1,5 +1,5 @@
--- MOKURO HUB v80 (AUTO SHOOT + AIMBOT SKILLS)
--- ESP, Aim Assist, Teleport, Movement, Skills NC, Dash, Atalhos, Performance, Desempenho, Remover Partes, Auto Shot, Aimbot Skills
+-- MOKURO HUB v79 (AUTO SHOOT + INSERT FIX + CLICKTP TIMESTAMP FIX)
+-- ESP, Aim Assist, Teleport, Movement, Skills NC, Dash, Atalhos, Performance, Desempenho, Remover Partes, Auto Shot
 local Env = (getgenv and getgenv()) or _G
 if Env.ESPMokuroRunning then warn("Mokuro Hub já está em execução.") return end
 Env.ESPMokuroRunning = true
@@ -26,7 +26,7 @@ local Drawing = DrawingLibrary
 
 -- ==================== SAVE SYSTEM ====================
 local SaveSystem = {
-    ConfigName = "MokuroHub_Config_v80",
+    ConfigName = "MokuroHub_Config_v79",
     DefaultConfig = {
         AimAssist_Enabled=false, AimAssist_AlwaysOn=false, AimAssist_ShootToActivate=true,
         AimAssist_TeamCheck=true, AimAssist_LockTarget=false, AimAssist_MagnetMode=false,
@@ -49,9 +49,6 @@ local SaveSystem = {
         Teleport_AutoAttackSpeed=0.05, Teleport_PullEnabled=false, Teleport_PullTarget="Nenhum",
         AutoShoot_Enabled=false, AutoShoot_SelectedTools={}, AutoShoot_Range=500,
         AutoShoot_Delay=0.1, AutoShoot_ChargeTime=0.1,
-        AimbotSkills_Enabled=false, AimbotSkills_Range=300, AimbotSkills_Weapon="Sword",
-        AimbotSkills_Z=true, AimbotSkills_X=true, AimbotSkills_C=true, AimbotSkills_V=true, AimbotSkills_F=false,
-        AimbotSkills_Delay=0.1,
         Skills_NoCooldownEnabled=false, Skills_CooldownInterval=0.15,
         Skills_SkillKeys="Z,X,C,V,F", Skills_PerSkillDelay=0.05, Performance_InstantSkill=false,
         Performance_NoAnim=false, Performance_AntiCam=false, Performance_FogDisabled=false,
@@ -82,7 +79,7 @@ local function NormalizeToolsDict(raw)
     return d
 end
 
--- ==================== AUTO SHOOT ====================
+-- ==================== AUTO SHOOT (standalone logic) ====================
 local AutoShoot = {
     Enabled = SavedConfig.AutoShoot_Enabled or false,
     SelectedTools = NormalizeToolsDict(SavedConfig.AutoShoot_SelectedTools),
@@ -99,39 +96,19 @@ local AutoShoot_CharConns = {}
 local AutoShoot_LastSimClickTime = 0
 local AutoShoot_SimClickWindow = 0.15
 
--- ==================== AIMBOT SKILLS ====================
-local AimbotSkills = {
-    Enabled = SavedConfig.AimbotSkills_Enabled or false,
-    Range = SavedConfig.AimbotSkills_Range or 300,
-    Weapon = SavedConfig.AimbotSkills_Weapon or "Sword",
-    Skills = {
-        Z = SavedConfig.AimbotSkills_Z ~= false,
-        X = SavedConfig.AimbotSkills_X ~= false,
-        C = SavedConfig.AimbotSkills_C ~= false,
-        V = SavedConfig.AimbotSkills_V ~= false,
-        F = SavedConfig.AimbotSkills_F == true
-    },
-    Delay = SavedConfig.AimbotSkills_Delay or 0.1,
-}
-local AimbotSkills_TargetEnemy = nil
-local AimbotSkills_IsRunning = false
-local AimbotSkills_Thread = nil
-
--- ==================== HOOKS ====================
 local oldIndex
 local oldNamecall
 
 pcall(function()
     oldIndex = hookmetamethod(game, "__index", function(self, key)
-        if self == Mouse and (AutoShoot_TargetEnemy or AimbotSkills_TargetEnemy) then
-            local target = AutoShoot_TargetEnemy or AimbotSkills_TargetEnemy
+        if self == Mouse and AutoShoot_TargetEnemy then
             if key == "Hit" then
-                return CFrame.new(target.Position)
+                return CFrame.new(AutoShoot_TargetEnemy.Position)
             elseif key == "Target" then
-                return target
+                return AutoShoot_TargetEnemy
             elseif key == "UnitRay" then
                 local origin = Camera.CFrame.Position
-                local direction = (target.Position - origin).Unit
+                local direction = (AutoShoot_TargetEnemy.Position - origin).Unit
                 return Ray.new(origin, direction)
             end
         end
@@ -140,16 +117,15 @@ pcall(function()
 
     oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
         local method = getnamecallmethod()
-        if (AutoShoot_TargetEnemy or AimbotSkills_TargetEnemy) and (method == "FireServer" or method == "InvokeServer") then
-            local target = AutoShoot_TargetEnemy or AimbotSkills_TargetEnemy
+        if AutoShoot_TargetEnemy and (method == "FireServer" or method == "InvokeServer") then
             local args = {...}
             local modified = false
             for i, v in pairs(args) do
                 if typeof(v) == "CFrame" then
-                    args[i] = CFrame.new(target.Position)
+                    args[i] = CFrame.new(AutoShoot_TargetEnemy.Position)
                     modified = true
                 elseif typeof(v) == "Vector3" then
-                    args[i] = target.Position
+                    args[i] = AutoShoot_TargetEnemy.Position
                     modified = true
                 end
             end
@@ -557,7 +533,7 @@ local function RunPullPlayers()
     end)
 end
 
--- ==================== AUTO SHOOT LOGIC ====================
+-- ==================== AUTO SHOOT LOGIC (standalone) ====================
 local function AutoShoot_GetNearestTarget()
     local myChar = LocalPlayer.Character
     if not myChar then return nil end
@@ -659,95 +635,6 @@ end
 
 if LocalPlayer.Character then AutoShoot_OnCharacterAdded(LocalPlayer.Character) end
 LocalPlayer.CharacterAdded:Connect(AutoShoot_OnCharacterAdded)
-
--- ==================== AIMBOT SKILLS LOGIC ====================
-local function AimbotSkills_GetNearestTarget()
-    local myChar = LocalPlayer.Character
-    if not myChar then return nil end
-    local myHRP = myChar:FindFirstChild("HumanoidRootPart")
-    if not myHRP then return nil end
-
-    local closest = nil
-    local minDist = AimbotSkills.Range
-
-    for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LocalPlayer and p.Character then
-            local hrp = p.Character:FindFirstChild("HumanoidRootPart")
-            local hum = p.Character:FindFirstChildOfClass("Humanoid")
-            if hrp and hum and hum.Health > 0 then
-                local dist = (myHRP.Position - hrp.Position).Magnitude
-                if dist < minDist then
-                    minDist = dist
-                    closest = hrp
-                end
-            end
-        end
-    end
-
-    local enemies = Workspace:FindFirstChild("Enemies")
-    if enemies then
-        for _, mob in ipairs(enemies:GetChildren()) do
-            local hrp = mob:FindFirstChild("HumanoidRootPart")
-            local hum = mob:FindFirstChildOfClass("Humanoid")
-            if hrp and hum and hum.Health > 0 then
-                local dist = (myHRP.Position - hrp.Position).Magnitude
-                if dist < minDist then
-                    minDist = dist
-                    closest = hrp
-                end
-            end
-        end
-    end
-
-    return closest
-end
-
-local function AimbotSkills_Stop()
-    AimbotSkills_IsRunning = false
-    AimbotSkills_TargetEnemy = nil
-    if AimbotSkills_Thread then
-        pcall(function() task.cancel(AimbotSkills_Thread) end)
-        AimbotSkills_Thread = nil
-    end
-end
-
-local function AimbotSkills_Start()
-    if AimbotSkills_IsRunning then return end
-    AimbotSkills_IsRunning = true
-
-    AimbotSkills_Thread = task.spawn(function()
-        while AimbotSkills_IsRunning and AimbotSkills.Enabled do
-            local target = AimbotSkills_GetNearestTarget()
-            if target then
-                AimbotSkills_TargetEnemy = target
-                
-                local keyMap = {
-                    Z = Enum.KeyCode.Z,
-                    X = Enum.KeyCode.X,
-                    C = Enum.KeyCode.C,
-                    V = Enum.KeyCode.V,
-                    F = Enum.KeyCode.F
-                }
-
-                for skill, enabled in pairs(AimbotSkills.Skills) do
-                    if enabled and AimbotSkills_TargetEnemy then
-                        pcall(function()
-                            VirtualInputManager:SendKeyEvent(true, keyMap[skill], false, game)
-                            task.wait(0.05)
-                            VirtualInputManager:SendKeyEvent(false, keyMap[skill], false, game)
-                        end)
-                        task.wait(AimbotSkills.Delay)
-                    end
-                end
-                
-                AimbotSkills_TargetEnemy = nil
-            end
-            task.wait(0.1)
-        end
-        AimbotSkills_IsRunning = false
-        AimbotSkills_TargetEnemy = nil
-    end)
-end
 
 -- ==================== CONTROL VARS ====================
 local ESPObjects = {}
@@ -1299,11 +1186,6 @@ local function SaveCurrentConfig()
         AutoShoot_Range=AutoShoot.Range,
         AutoShoot_Delay=AutoShoot.Delay,
         AutoShoot_ChargeTime=AutoShoot.ChargeTime,
-        AimbotSkills_Enabled=AimbotSkills.Enabled, AimbotSkills_Range=AimbotSkills.Range,
-        AimbotSkills_Weapon=AimbotSkills.Weapon, AimbotSkills_Z=AimbotSkills.Skills.Z,
-        AimbotSkills_X=AimbotSkills.Skills.X, AimbotSkills_C=AimbotSkills.Skills.C,
-        AimbotSkills_V=AimbotSkills.Skills.V, AimbotSkills_F=AimbotSkills.Skills.F,
-        AimbotSkills_Delay=AimbotSkills.Delay,
         Skills_NoCooldownEnabled=Skills.NoCooldownEnabled,
         Skills_CooldownInterval=Skills.CooldownInterval, Skills_SkillKeys=Skills.SkillKeysStr,
         Skills_PerSkillDelay=Skills.PerSkillDelay,
@@ -1368,7 +1250,6 @@ local function CreateInterface()
             Movement.Enabled = false
             ToggleFly(false); ToggleDash(false); ToggleSpin(false); StopNoCooldownLoop()
             AutoShoot_Stop()
-            AimbotSkills_Stop()
             for _, c in ipairs(AutoShoot_CharConns) do pcall(function() c:Disconnect() end) end
             AutoShoot_CharConns = {}
             if DragConnection then DragConnection:Disconnect(); DragConnection=nil end
@@ -1439,12 +1320,12 @@ local function CreateInterface()
         ContentArea.BorderSizePixel = 0
         ContentArea.Parent = MainFrame
 
-        local Tabs = {"Aim Assist","ESP","Movement","Teleport","Skills","Aimbot Skills","Performance","Desempenho","Remover","Auto Shot","Atalhos","Settings"}
+        local Tabs = {"Aim Assist","ESP","Movement","Teleport","Skills","Performance","Desempenho","Remover","Auto Shot","Atalhos","Settings"}
         local TabLabels = {
             ["Aim Assist"]="Auxílio de mira", ["ESP"]="ESP", ["Movement"]="Movimentação",
-            ["Teleport"]="Teleporte", ["Skills"]="Skills", ["Aimbot Skills"]="Aimbot Skills",
-            ["Performance"]="Performance", ["Desempenho"]="Desempenho", ["Remover"]="Boneco (Remover)",
-            ["Auto Shot"]="Auto Shot", ["Atalhos"]="Atalhos", ["Settings"]="Configurações"
+            ["Teleport"]="Teleporte", ["Skills"]="Skills", ["Performance"]="Performance",
+            ["Desempenho"]="Desempenho", ["Remover"]="Boneco (Remover)", ["Auto Shot"]="Auto Shot",
+            ["Atalhos"]="Atalhos", ["Settings"]="Configurações"
         }
         local TabContents, TabButtons = {}, {}
 
@@ -1552,16 +1433,7 @@ local function CreateInterface()
             ["Atualizar Armas"]="Atualiza a lista de armas na mochila.",
             ["Alcance (Studs)"]="Distância máxima que o auto shoot procura inimigos.",
             ["Delay (s)"]="Tempo entre cada tiro.",
-            ["Charge (s)"]="Tempo que o botão do mouse fica pressionado.",
-            ["Ativar Aimbot Skills"]="Ativa o uso automático de skills quando um alvo está próximo.",
-            ["Tipo de Arma"]="Escolha o tipo de arma equipada (Melee, Sword, Gun).",
-            ["Usar Skill Z"]="Ativa o uso da skill Z.",
-            ["Usar Skill X"]="Ativa o uso da skill X.",
-            ["Usar Skill C"]="Ativa o uso da skill C.",
-            ["Usar Skill V"]="Ativa o uso da skill V.",
-            ["Usar Skill F"]="Ativa o uso da skill F.",
-            ["Alcance Aimbot"]="Distância máxima para buscar alvos com skills.",
-            ["Delay entre Skills"]="Tempo de espera entre a ativação de cada skill."
+            ["Charge (s)"]="Tempo que o botão do mouse fica pressionado."
         }
 
         local function InfoBtn(parent, desc)
@@ -2392,23 +2264,22 @@ local function CreateInterface()
         CreateCorner(addDelayInput, UDim.new(0,4))
 
         local addBtn = Instance.new("TextButton")
-        addBtn.Size = UDim2.new(0,70,0,26)
-        addBtn.Position = UDim2.new(0,150,0.5,-13)
+        addBtn.Size = UDim2.new(0,60,0,26)
+        addBtn.Position = UDim2.new(1,-66,0.5,-13)
         addBtn.BackgroundColor3 = Colors.Success
         addBtn.BorderSizePixel = 0
-        addBtn.Text = "+ ADD"
+        addBtn.Text = "+ Add"
         addBtn.TextColor3 = Colors.Text
         addBtn.TextSize = 12
         addBtn.Font = Enum.Font.GothamBold
         addBtn.Parent = addFrame
         CreateCorner(addBtn, UDim.new(0,4))
         addBtn.MouseButton1Click:Connect(function()
-            local keyPart = string.upper(string.gsub(addKeyInput.Text, "%s", ""))
-            if keyPart == "" then return end
-            local delay = tonumber(addDelayInput.Text)
-            if delay and delay < 0.01 then delay = nil end
+            local k = addKeyInput.Text:upper():gsub("%s","")
+            if k == "" then return end
+            local d = tonumber(addDelayInput.Text)
             local entries = ParseEditorString(Skills.SkillKeysStr)
-            table.insert(entries, { key = keyPart, delay = delay })
+            table.insert(entries, {key=k, delay=d})
             Skills.SkillKeysStr = BuildEditorString(entries)
             addKeyInput.Text = ""
             addDelayInput.Text = ""
@@ -2417,574 +2288,268 @@ local function CreateInterface()
             SaveCurrentConfig()
         end)
 
-        defaultDelayInput.FocusLost:Connect(function()
-            local v = tonumber(defaultDelayInput.Text)
-            if v and v >= 0.01 then
-                Skills.PerSkillDelay = v
-                defaultDelayInput.Text = string.format("%.2f", v)
-                RefreshStatus()
-                SaveCurrentConfig()
-            else
-                defaultDelayInput.Text = string.format("%.2f", Skills.PerSkillDelay)
-            end
-        end)
-
         RebuildEditor()
 
-        local resetNow = Instance.new("TextButton")
-        resetNow.Size = UDim2.new(1,0,0,40)
-        resetNow.BackgroundColor3 = Colors.Accent
-        resetNow.BorderSizePixel = 0
-        resetNow.Text = "DISPARAR SKILLS AGORA (UMA VEZ)"
-        resetNow.TextColor3 = Colors.Text
-        resetNow.TextSize = 13
-        resetNow.Font = Enum.Font.GothamBold
-        resetNow.Parent = sk
-        CreateCorner(resetNow, UDim.new(0,6))
-        resetNow.MouseButton1Click:Connect(function()
-            if #ParseSkillKeys(Skills.SkillKeysStr, Skills.PerSkillDelay) == 0 then
-                skStatus.Text = "Nenhuma skill configurada"
-                skStatus.TextColor3 = Colors.Warning
-                task.delay(1.5, RefreshStatus)
-                return
-            end
-            local wasEnabled = Skills.NoCooldownEnabled
-            local wasRunning = Skills.LoopRunning
-            Skills.LoopRunning = true
-            Skills.NoCooldownEnabled = true
-            local entries = ParseSkillKeys(Skills.SkillKeysStr, Skills.PerSkillDelay)
-            for _, entry in ipairs(entries) do
-                pcall(function()
-                    VirtualInputManager:SendKeyEvent(true, entry.keyCode, false, game)
-                    task.wait(entry.delay)
-                    VirtualInputManager:SendKeyEvent(false, entry.keyCode, false, game)
-                end)
-                task.wait(entry.delay)
-            end
-            Skills.NoCooldownEnabled = wasEnabled
-            Skills.LoopRunning = wasRunning
-            skStatus.Text = "Skills disparadas com delays individuais"
-            skStatus.TextColor3 = Colors.Warning
-            task.delay(1.5, RefreshStatus)
-        end)
-
-        RefreshStatus()
-
-        -- ==================== AIMBOT SKILLS TAB ====================
-        local asTab = TabContents["Aimbot Skills"]
-
-        local asHint = Instance.new("TextLabel")
-        asHint.Size = UDim2.new(1,0,0,50)
-        asHint.BackgroundTransparency = 1
-        asHint.Text = "Ativa as skills (Z, X, C, V, F) automaticamente no inimigo mais próximo, usando o hook do mouse para garantir o acerto."
-        asHint.TextColor3 = Colors.TextDark
-        asHint.TextSize = 11
-        asHint.TextWrapped = true
-        asHint.Font = Enum.Font.Gotham
-        asHint.Parent = asTab
-
-        CreateToggle(asTab, "Ativar Aimbot Skills", AimbotSkills.Enabled, function(s)
-            AimbotSkills.Enabled = s
-            if s then AimbotSkills_Start() else AimbotSkills_Stop() end
-        end, "AimbotSkills_Enabled")
-
-        CreateDropdown(asTab, "Tipo de Arma", {"Melee", "Sword", "Gun"}, AimbotSkills.Weapon, function(v)
-            AimbotSkills.Weapon = v
-        end, "AimbotSkills_Weapon")
-
-        CreateSlider(asTab, "Alcance Aimbot", 50, 500, AimbotSkills.Range, function(v)
-            AimbotSkills.Range = v
-        end, "AimbotSkills_Range")
-
-        CreateSlider(asTab, "Delay entre Skills", 10, 100, math.floor(AimbotSkills.Delay * 1000), function(v)
-            AimbotSkills.Delay = v / 1000
-        end, "AimbotSkills_Delay")
-
-        CreateToggle(asTab, "Usar Skill Z", AimbotSkills.Skills.Z, function(s) AimbotSkills.Skills.Z = s end, "AimbotSkills_Z")
-        CreateToggle(asTab, "Usar Skill X", AimbotSkills.Skills.X, function(s) AimbotSkills.Skills.X = s end, "AimbotSkills_X")
-        CreateToggle(asTab, "Usar Skill C", AimbotSkills.Skills.C, function(s) AimbotSkills.Skills.C = s end, "AimbotSkills_C")
-        CreateToggle(asTab, "Usar Skill V", AimbotSkills.Skills.V, function(s) AimbotSkills.Skills.V = s end, "AimbotSkills_V")
-        CreateToggle(asTab, "Usar Skill F", AimbotSkills.Skills.F, function(s) AimbotSkills.Skills.F = s end, "AimbotSkills_F")
-
         -- ==================== PERFORMANCE TAB ====================
-        local perf = TabContents["Performance"]
-        local perfHint = Instance.new("TextLabel")
-        perfHint.Size = UDim2.new(1,0,0,60)
-        perfHint.BackgroundTransparency = 1
-        perfHint.Text = "O End Lag e a Animação são corrigidos por tracking de AnimationTrack. O Anti Camera Lock destrava a câmera se o alvo morrer."
-        perfHint.TextColor3 = Colors.TextDark
-        perfHint.TextSize = 11
-        perfHint.TextWrapped = true
-        perfHint.Font = Enum.Font.Gotham
-        perfHint.Parent = perf
-
-        local perfStatus = Instance.new("TextLabel")
-        perfStatus.Size = UDim2.new(1,0,0,26)
-        perfStatus.BackgroundTransparency = 1
-        perfStatus.Text = "Status: padrão"
-        perfStatus.TextColor3 = Colors.TextDark
-        perfStatus.TextSize = 12
-        perfStatus.Font = Enum.Font.GothamSemibold
-        perfStatus.TextXAlignment = Enum.TextXAlignment.Left
-        perfStatus.Parent = perf
-
-        local function RefreshPerfStatus()
-            local parts = {}
-            if Performance.InstantSkillActive then table.insert(parts, "Instant") end
-            if Performance.NoAnimActive then table.insert(parts, "Sem Anim") end
-            if Performance.AntiCamActive then table.insert(parts, "Anti-Cam") end
-            if #parts == 0 then
-                perfStatus.Text = "Status: padrão"
-                perfStatus.TextColor3 = Colors.TextDark
-            else
-                perfStatus.Text = "Status: "..table.concat(parts, " | ")
-                perfStatus.TextColor3 = Colors.Success
-            end
-        end
-
-        CreateToggle(perf, "Ativar Instant Skill (corta End Lag)", Performance.InstantSkillActive, function(s)
+        local pf = TabContents["Performance"]
+        CreateToggle(pf, "Anti-Lag (reduz gráficos)", Performance.InstantSkillActive, function(s)
             Performance.InstantSkillActive = s
-            RefreshPerfStatus()
         end, "Performance_InstantSkill")
-
-        CreateToggle(perf, "Remover Animação de Skill", Performance.NoAnimActive, function(s)
+        CreateToggle(pf, "Remover animação de ataque", Performance.NoAnimActive, function(s)
             Performance.NoAnimActive = s
-            RefreshPerfStatus()
         end, "Performance_NoAnim")
+        CreateToggle(pf, "Desativar Fog", Desempenho.FogDisabled, function(s) ApplyFog(s) end, "Performance_FogDisabled")
 
-        CreateToggle(perf, "Anti Camera Lock", Performance.AntiCamActive, function(s)
-            Performance.AntiCamActive = s
-            RefreshPerfStatus()
-        end, "Performance_AntiCam")
+        -- ==================== DESEMPENHO TAB ====================
+        local ds = TabContents["Desempenho"]
+        CreateToggle(ds, "Anti-Lag (reduz gráficos)", Desempenho.GraphicsMode, function(s) ApplyGraphicsMode(s) end, "Performance_GraphicsMode")
+        CreateToggle(ds, "Desativar Fog", Desempenho.FogDisabled, function(s) ApplyFog(s) end, "Performance_FogDisabled")
 
-        local PROTECTED_IDS = {
-            "3367846730", "3367787621", "5119308351", "5119309535"
-        }
-
-        local function IsProtected(animId)
-            if type(animId) ~= "string" then return false end
-            for _, id in ipairs(PROTECTED_IDS) do
-                if string.find(animId, id) then return true end
-            end
-            return false
-        end
-
-        task.spawn(function()
-            while task.wait() do
-                if Performance.InstantSkillActive or Performance.NoAnimActive then
-                    local char = LocalPlayer.Character
-                    if char then
-                        local humanoid = char:FindFirstChildOfClass("Humanoid")
-                        if humanoid then
-                            for _, track in ipairs(humanoid:GetPlayingAnimationTracks()) do
-                                if not IsProtected(track.Animation.AnimationId) then
-                                    if Performance.InstantSkillActive then track:AdjustSpeed(100) end
-                                    if Performance.NoAnimActive then track:AdjustWeight(0) end
-                                end
-                            end
-                        end
-                    end
-                end
-                if Performance.AntiCamActive then
-                    local subject = Workspace.CurrentCamera.CameraSubject
-                    local char = LocalPlayer.Character
-                    if subject and char then
-                        local isMyChar = (subject == char or subject.Parent == char)
-                        local hasHumanoid = subject:FindFirstChildOfClass("Humanoid")
-                        if not isMyChar or not hasHumanoid then
-                            local myHumanoid = char:FindFirstChildOfClass("Humanoid")
-                            if myHumanoid then
-                                Workspace.CurrentCamera.CameraSubject = myHumanoid
-                                Workspace.CurrentCamera.CameraType = Enum.CameraType.Custom
-                            end
-                        end
-                    end
-                end
-            end
-        end)
-
-        RefreshPerfStatus()
-
-        -- ==================== DESEMPENHO TAB (Fog) ====================
-        local des = TabContents["Desempenho"]
-        local desHint = Instance.new("TextLabel")
-        desHint.Size = UDim2.new(1,0,0,60)
-        desHint.BackgroundTransparency = 1
-        desHint.Text = "Ajustes visuais locais: remover neblina e reduzir efeitos/sombras para aliviar o processamento. Isso não força o carregamento de partes distantes do mapa; a distância de streaming depende das configurações do jogo no Studio."
-        desHint.TextColor3 = Colors.TextDark
-        desHint.TextSize = 11
-        desHint.TextWrapped = true
-        desHint.Font = Enum.Font.Gotham
-        desHint.Parent = des
-
-        local desStatus = Instance.new("TextLabel")
-        desStatus.Size = UDim2.new(1,0,0,26)
-        desStatus.BackgroundTransparency = 1
-        desStatus.Text = "Status: fog ativo"
-        desStatus.TextColor3 = Colors.TextDark
-        desStatus.TextSize = 12
-        desStatus.Font = Enum.Font.GothamSemibold
-        desStatus.TextXAlignment = Enum.TextXAlignment.Left
-        desStatus.Parent = des
-
-        local function RefreshDesStatus()
-            if Desempenho.FogDisabled then
-                desStatus.Text = "Status: fog desativado"
-                desStatus.TextColor3 = Colors.Success
-            else
-                desStatus.Text = "Status: fog ativo"
-                desStatus.TextColor3 = Colors.TextDark
-            end
-        end
-
-        CreateToggle(des, "Desativar Fog", Desempenho.FogDisabled, function(s)
-            Desempenho.FogDisabled = s
-            ApplyFog(s)
-            RefreshDesStatus()
-        end, "Performance_FogDisabled")
-
-        CreateToggle(des, "Modo gráficos leve (menos efeitos e sombras)", Desempenho.GraphicsMode, function(s)
-            ApplyGraphicsMode(s)
-        end, "Performance_GraphicsMode")
-
-        RefreshDesStatus()
-
-        -- ==================== REMOVER TAB (BONECO INTERATIVO) ====================
+        -- ==================== REMOVER TAB ====================
         local rem = TabContents["Remover"]
         local remHint = Instance.new("TextLabel")
-        remHint.Size = UDim2.new(1,0,0,60)
+        remHint.Size = UDim2.new(1,0,0,40)
         remHint.BackgroundTransparency = 1
-        remHint.Text = "Clique no boneco para remover ou restaurar partes do seu personagem. (A mudança é local, só você vê)."
+        remHint.Text = "Remove partes específicas do boneco dos jogadores (visual local)."
         remHint.TextColor3 = Colors.TextDark
         remHint.TextSize = 11
         remHint.TextWrapped = true
         remHint.Font = Enum.Font.Gotham
+        remHint.TextXAlignment = Enum.TextXAlignment.Left
         remHint.Parent = rem
 
-        local Mannequin = Instance.new("Frame")
-        Mannequin.Size = UDim2.new(0,220,0,300)
-        Mannequin.Position = UDim2.new(0.5,-110,0,0)
-        Mannequin.BackgroundTransparency = 1
-        Mannequin.Parent = rem
-
-        local function CreateBodyPart(name, size, pos, color)
-            local btn = Instance.new("TextButton")
-            btn.Name = name
-            btn.Size = size
-            btn.Position = pos
-            btn.BackgroundColor3 = color
-            btn.BorderSizePixel = 1
-            btn.BorderColor3 = Color3.fromRGB(0,0,0)
-            btn.Text = ""
-            btn.AutoButtonColor = false
-            btn.Parent = Mannequin
-            CreateCorner(btn, UDim.new(0,6))
-            
-            btn.MouseEnter:Connect(function() btn.BackgroundColor3 = btn.BackgroundColor3:Lerp(Color3.fromRGB(255,50,50), 0.3) end)
-            btn.MouseLeave:Connect(function() btn.BackgroundColor3 = btn.BackgroundColor3:Lerp(Color3.fromRGB(255,50,50), -0.3) end)
-            
-            btn.MouseButton1Click:Connect(function()
-                local char = LocalPlayer.Character
-                if not char then return end
-                local part = char:FindFirstChild(name)
-                if part then
-                    part:Destroy()
-                else
-                    local found = false
-                    if name == "Left Arm" then
-                        for _, n in ipairs({"LeftUpperArm", "LeftLowerArm"}) do
-                            local p = char:FindFirstChild(n)
-                            if p then p:Destroy(); found = true end
-                        end
-                    elseif name == "Right Arm" then
-                        for _, n in ipairs({"RightUpperArm", "RightLowerArm"}) do
-                            local p = char:FindFirstChild(n)
-                            if p then p:Destroy(); found = true end
-                        end
-                    elseif name == "Left Leg" then
-                        for _, n in ipairs({"LeftUpperLeg", "LeftLowerLeg"}) do
-                            local p = char:FindFirstChild(n)
-                            if p then p:Destroy(); found = true end
-                        end
-                    elseif name == "Right Leg" then
-                        for _, n in ipairs({"RightUpperLeg", "RightLowerLeg"}) do
-                            local p = char:FindFirstChild(n)
-                            if p then p:Destroy(); found = true end
-                        end
-                    elseif name == "Torso" then
-                        for _, n in ipairs({"UpperTorso", "LowerTorso"}) do
-                            local p = char:FindFirstChild(n)
-                            if p then p:Destroy(); found = true end
-                        end
+        local RemoverParts = {"Head","Torso","HumanoidRootPart","LeftArm","RightArm","LeftLeg","RightLeg"}
+        local RemoverEnabled = {}
+        for _, pn in ipairs(RemoverParts) do
+            RemoverEnabled[pn] = false
+            CreateToggle(rem, "Remover "..pn, false, function(s)
+                RemoverEnabled[pn] = s
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LocalPlayer and p.Character then
+                        local part = p.Character:FindFirstChild(pn)
+                        if part and part:IsA("BasePart") then part.Transparency = s and 1 or 0 end
                     end
                 end
-            end)
-            return btn
+            end, "Remove_"..pn)
         end
 
-        local Cor = Color3.fromRGB(200,200,200)
-        local CorAccent = Color3.fromRGB(150,150,150)
-
-        CreateBodyPart("Head", UDim2.new(0,60,0,60), UDim2.new(0.5,-30,0,0), Cor)
-        CreateBodyPart("Torso", UDim2.new(0,80,0,80), UDim2.new(0.5,-40,0,70), CorAccent)
-        CreateBodyPart("Left Arm", UDim2.new(0,25,0,80), UDim2.new(0.5,-70,0,70), Cor)
-        CreateBodyPart("Right Arm", UDim2.new(0,25,0,80), UDim2.new(0.5,45,0,70), Cor)
-        CreateBodyPart("Left Leg", UDim2.new(0,30,0,80), UDim2.new(0.5,-35,0,160), Cor)
-        CreateBodyPart("Right Leg", UDim2.new(0,30,0,80), UDim2.new(0.5,5,0,160), Cor)
-
-        local resetBodyBtn = Instance.new("TextButton")
-        resetBodyBtn.Size = UDim2.new(0,220,0,30)
-        resetBodyBtn.Position = UDim2.new(0.5,-110,0,260)
-        resetBodyBtn.BackgroundColor3 = Colors.Success
-        resetBodyBtn.BorderSizePixel = 0
-        resetBodyBtn.Text = "RESTAURAR TUDO (Respawn)"
-        resetBodyBtn.TextColor3 = Colors.Text
-        resetBodyBtn.TextSize = 12
-        resetBodyBtn.Font = Enum.Font.GothamBold
-        resetBodyBtn.Parent = Mannequin
-        CreateCorner(resetBodyBtn, UDim.new(0,6))
-        resetBodyBtn.MouseButton1Click:Connect(function()
-            LocalPlayer.Character:BreakJoints()
-        end)
-
         -- ==================== AUTO SHOT TAB ====================
-        local autoShootTab = TabContents["Auto Shot"]
-
+        local as = TabContents["Auto Shot"]
         local asHint = Instance.new("TextLabel")
         asHint.Size = UDim2.new(1,0,0,50)
         asHint.BackgroundTransparency = 1
-        asHint.Text = "Selecione as armas abaixo. O script vai puxar o inimigo mais próximo e atirar automaticamente."
+        asHint.Text = "Selecione as ferramentas (armas) que o Auto Shoot deve usar. Ele dispara automaticamente no inimigo mais próximo quando a arma equipada estiver na lista."
         asHint.TextColor3 = Colors.TextDark
         asHint.TextSize = 11
         asHint.TextWrapped = true
         asHint.Font = Enum.Font.Gotham
-        asHint.Parent = autoShootTab
+        asHint.TextXAlignment = Enum.TextXAlignment.Left
+        asHint.Parent = as
 
-        CreateToggle(autoShootTab, "Ativar Auto Shoot", AutoShoot.Enabled, function(s)
+        local asStatus = Instance.new("TextLabel")
+        asStatus.Size = UDim2.new(1,0,0,26)
+        asStatus.BackgroundTransparency = 1
+        asStatus.Text = "Status: inativo"
+        asStatus.TextColor3 = Colors.TextDark
+        asStatus.TextSize = 12
+        asStatus.Font = Enum.Font.GothamSemibold
+        asStatus.TextXAlignment = Enum.TextXAlignment.Left
+        asStatus.Parent = as
+
+        local function RefreshAutoShootStatus()
+            if not AutoShoot.Enabled then
+                asStatus.Text = "Status: desativado"
+                asStatus.TextColor3 = Colors.TextDark
+            elseif AutoShoot_IsShooting then
+                asStatus.Text = "Status: ATIRANDO"
+                asStatus.TextColor3 = Colors.Success
+            elseif AutoShoot_CurrentTool then
+                asStatus.Text = "Status: arma equipada ("..AutoShoot_CurrentTool.Name..") — não selecionada"
+                asStatus.TextColor3 = Colors.Warning
+            else
+                asStatus.Text = "Status: aguardando arma equipada"
+                asStatus.TextColor3 = Colors.Warning
+            end
+        end
+
+        CreateToggle(as, "Ativar Auto Shoot", AutoShoot.Enabled, function(s)
             AutoShoot.Enabled = s
-            if s and AutoShoot_CurrentTool and AutoShoot.SelectedTools[AutoShoot_CurrentTool.Name] then
-                AutoShoot_Start(AutoShoot_CurrentTool)
+            if s then
+                if AutoShoot_CurrentTool and AutoShoot.SelectedTools[AutoShoot_CurrentTool.Name] then
+                    AutoShoot_Start(AutoShoot_CurrentTool)
+                end
             else
                 AutoShoot_Stop()
             end
+            RefreshAutoShootStatus()
         end, "AutoShoot_Enabled")
 
-        local refreshBtn = Instance.new("TextButton")
-        refreshBtn.Size = UDim2.new(1,0,0,30)
-        refreshBtn.BackgroundColor3 = Colors.ElementBg
-        refreshBtn.BorderSizePixel = 0
-        refreshBtn.Text = "Atualizar Armas"
-        refreshBtn.TextColor3 = Colors.Text
-        refreshBtn.Font = Enum.Font.GothamBold
-        refreshBtn.TextSize = 12
-        refreshBtn.Parent = autoShootTab
-        CreateCorner(refreshBtn, UDim.new(0,6))
-        
-        local asScroll = Instance.new("ScrollingFrame")
-        asScroll.Size = UDim2.new(1,0,0,150)
-        asScroll.BackgroundColor3 = Colors.ElementBg
-        asScroll.BorderSizePixel = 0
-        asScroll.ScrollBarThickness = 4
-        asScroll.ScrollBarImageColor3 = Colors.Accent
-        asScroll.CanvasSize = UDim2.new(0,0,0,0)
-        asScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-        asScroll.Parent = autoShootTab
-        CreateCorner(asScroll, UDim.new(0,6))
-        local asScrollPad = Instance.new("UIPadding")
-        asScrollPad.PaddingTop = UDim.new(0,6); asScrollPad.PaddingBottom = UDim.new(0,6); asScrollPad.PaddingLeft = UDim.new(0,6); asScrollPad.PaddingRight = UDim.new(0,6)
-        asScrollPad.Parent = asScroll
-        local asScrollLayout = Instance.new("UIListLayout")
-        asScrollLayout.Padding = UDim.new(0,5)
-        asScrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
-        asScrollLayout.Parent = asScroll
+        CreateSlider(as, "Alcance (Studs)", 50, 2000, math.clamp(AutoShoot.Range,50,2000), function(v) AutoShoot.Range = v end, "AutoShoot_Range")
+        CreateSlider(as, "Delay (s)", 1, 100, math.clamp(math.floor(AutoShoot.Delay*100),1,100), function(v) AutoShoot.Delay = v/100 end, "AutoShoot_Delay")
+        CreateSlider(as, "Charge (s)", 1, 100, math.clamp(math.floor(AutoShoot.ChargeTime*100),1,100), function(v) AutoShoot.ChargeTime = v/100 end, "AutoShoot_ChargeTime")
 
-        local function RefreshAutoShootItems()
-            for _, child in ipairs(asScroll:GetChildren()) do
-                if child:IsA("TextButton") then child:Destroy() end
+        task.spawn(function()
+            while ScreenGui and ScreenGui.Parent do
+                pcall(RefreshAutoShootStatus)
+                task.wait(0.5)
             end
+        end)
+
+        local toolsFrame = Instance.new("Frame")
+        toolsFrame.Size = UDim2.new(1,0,0,260)
+        toolsFrame.BackgroundColor3 = Colors.ElementBg
+        toolsFrame.BorderSizePixel = 0
+        toolsFrame.Parent = as
+        CreateCorner(toolsFrame, UDim.new(0,6))
+
+        local toolsTitle = Instance.new("TextLabel")
+        toolsTitle.Size = UDim2.new(1,-20,0,24)
+        toolsTitle.Position = UDim2.new(0,10,0,6)
+        toolsTitle.BackgroundTransparency = 1
+        toolsTitle.Text = "Ferramentas selecionadas"
+        toolsTitle.TextColor3 = Colors.Text
+        toolsTitle.TextSize = 12
+        toolsTitle.Font = Enum.Font.GothamSemibold
+        toolsTitle.TextXAlignment = Enum.TextXAlignment.Left
+        toolsTitle.Parent = toolsFrame
+
+        local toolsList = Instance.new("ScrollingFrame")
+        toolsList.Size = UDim2.new(1,-20,0,190)
+        toolsList.Position = UDim2.new(0,10,0,32)
+        toolsList.BackgroundColor3 = Colors.Background
+        toolsList.BorderSizePixel = 0
+        toolsList.ScrollBarThickness = 4
+        toolsList.ScrollBarImageColor3 = Colors.Accent
+        toolsList.CanvasSize = UDim2.new(0,0,0,0)
+        toolsList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        toolsList.Parent = toolsFrame
+        CreateCorner(toolsList, UDim.new(0,4))
+        local tlPad = Instance.new("UIPadding")
+        tlPad.PaddingTop=UDim.new(0,4); tlPad.PaddingBottom=UDim.new(0,4); tlPad.PaddingLeft=UDim.new(0,4); tlPad.PaddingRight=UDim.new(0,4)
+        tlPad.Parent = toolsList
+        local tlLayout = Instance.new("UIListLayout")
+        tlLayout.Padding = UDim.new(0,3)
+        tlLayout.Parent = toolsList
+
+        local function RefreshToolsList()
+            for _, ch in ipairs(toolsList:GetChildren()) do if ch:IsA("TextButton") or ch:IsA("TextLabel") then ch:Destroy() end end
+            local char = LocalPlayer.Character
+            local backpack = LocalPlayer:FindFirstChild("Backpack")
             local tools = {}
-            if LocalPlayer.Character then
-                for _, v in ipairs(LocalPlayer.Character:GetChildren()) do
-                    if v:IsA("Tool") then tools[v.Name] = true end
-                end
+            if char then for _, t in ipairs(char:GetChildren()) do if t:IsA("Tool") then tools[t.Name] = true end end end
+            if backpack then for _, t in ipairs(backpack:GetChildren()) do if t:IsA("Tool") then tools[t.Name] = true end end end
+            local any = false
+            for _ in pairs(tools) do any = true break end
+            if not any then
+                local empty = Instance.new("TextLabel")
+                empty.Size = UDim2.new(1,0,0,30)
+                empty.BackgroundTransparency = 1
+                empty.Text = "Nenhuma ferramenta encontrada."
+                empty.TextColor3 = Colors.TextDark
+                empty.TextSize = 11
+                empty.Font = Enum.Font.Gotham
+                empty.Parent = toolsList
+                return
             end
-            if LocalPlayer:FindFirstChild("Backpack") then
-                for _, v in ipairs(LocalPlayer.Backpack:GetChildren()) do
-                    if v:IsA("Tool") then tools[v.Name] = true end
-                end
-            end
-            
             for toolName, _ in pairs(tools) do
-                local btn = Instance.new("TextButton")
-                btn.Size = UDim2.new(1,0,0,25)
-                btn.BackgroundColor3 = AutoShoot.SelectedTools[toolName] and Color3.fromRGB(0,100,0) or Colors.Background
-                btn.BorderSizePixel = 0
-                btn.Text = toolName
-                btn.TextColor3 = Colors.Text
-                btn.Font = Enum.Font.Code
-                btn.TextSize = 12
-                btn.Parent = asScroll
-                CreateCorner(btn, UDim.new(0,4))
-                
-                btn.MouseButton1Click:Connect(function()
+                local selected = AutoShoot.SelectedTools[toolName] == true
+                local b = Instance.new("TextButton")
+                b.Size = UDim2.new(1,0,0,30)
+                b.BackgroundColor3 = selected and Colors.Accent or Colors.Background
+                b.BorderSizePixel = 0
+                b.Text = toolName
+                b.TextColor3 = Colors.Text
+                b.TextSize = 12
+                b.Font = Enum.Font.GothamSemibold
+                b.Parent = toolsList
+                CreateCorner(b, UDim.new(0,4))
+                b.MouseButton1Click:Connect(function()
                     AutoShoot.SelectedTools[toolName] = not AutoShoot.SelectedTools[toolName]
-                    btn.BackgroundColor3 = AutoShoot.SelectedTools[toolName] and Color3.fromRGB(0,100,0) or Colors.Background
-                    
+                    local sel = AutoShoot.SelectedTools[toolName] == true
+                    b.BackgroundColor3 = sel and Colors.Accent or Colors.Background
+                    SaveCurrentConfig()
                     if AutoShoot_CurrentTool and AutoShoot_CurrentTool.Name == toolName then
-                        if AutoShoot.SelectedTools[toolName] and AutoShoot.Enabled then
+                        if sel then
                             AutoShoot_Start(AutoShoot_CurrentTool)
                         else
                             AutoShoot_Stop()
                         end
                     end
-                    SaveCurrentConfig()
+                    RefreshAutoShootStatus()
                 end)
             end
         end
 
-        refreshBtn.MouseButton1Click:Connect(RefreshAutoShootItems)
-        
-        CreateSlider(autoShootTab, "Alcance (Studs)", 50, 1000, AutoShoot.Range, function(v) AutoShoot.Range = v end, "AutoShoot_Range")
-        CreateSlider(autoShootTab, "Delay (s)", 0.01, 1.0, AutoShoot.Delay, function(v) AutoShoot.Delay = v end, "AutoShoot_Delay")
-        CreateSlider(autoShootTab, "Charge (s)", 0.01, 1.0, AutoShoot.ChargeTime, function(v) AutoShoot.ChargeTime = v end, "AutoShoot_ChargeTime")
+        local refreshToolsBtn = Instance.new("TextButton")
+        refreshToolsBtn.Size = UDim2.new(1,0,0,32)
+        refreshToolsBtn.Position = UDim2.new(0,0,0,228)
+        refreshToolsBtn.BackgroundColor3 = Colors.Success
+        refreshToolsBtn.BorderSizePixel = 0
+        refreshToolsBtn.Text = "Atualizar Armas"
+        refreshToolsBtn.TextColor3 = Colors.Text
+        refreshToolsBtn.TextSize = 12
+        refreshToolsBtn.Font = Enum.Font.GothamBold
+        refreshToolsBtn.Parent = toolsFrame
+        CreateCorner(refreshToolsBtn, UDim.new(0,4))
+        refreshToolsBtn.MouseButton1Click:Connect(RefreshToolsList)
 
-        task.spawn(function() task.wait(1) RefreshAutoShootItems() end)
+        RefreshToolsList()
+        RefreshAutoShootStatus()
 
         -- ==================== ATALHOS TAB ====================
         local at = TabContents["Atalhos"]
-        local hint = Instance.new("TextLabel")
-        hint.Size = UDim2.new(1,0,0,50)
-        hint.BackgroundTransparency = 1
-        hint.Text = "Clique em DEFINIR TECLA e pressione uma tecla. Teclas usadas pelo NC de Skills são bloqueadas aqui para evitar conflito."
-        hint.TextColor3 = Colors.Text
-        hint.TextSize = 11
-        hint.TextWrapped = true
-        hint.Font = Enum.Font.Gotham
-        hint.Parent = at
-
-        local shortcutStatus = Instance.new("TextLabel")
-        shortcutStatus.Size = UDim2.new(1,0,0,22)
-        shortcutStatus.BackgroundTransparency = 1
-        shortcutStatus.Text = ""
-        shortcutStatus.TextColor3 = Colors.Warning
-        shortcutStatus.TextSize = 11
-        shortcutStatus.Font = Enum.Font.GothamSemibold
-        shortcutStatus.TextXAlignment = Enum.TextXAlignment.Left
-        shortcutStatus.Parent = at
-
-        local resetShortcutsBtn = Instance.new("TextButton")
-        resetShortcutsBtn.Size = UDim2.new(1,0,0,38)
-        resetShortcutsBtn.BackgroundColor3 = Color3.fromRGB(180,40,40)
-        resetShortcutsBtn.BorderSizePixel = 0
-        resetShortcutsBtn.Text = "REDEFINIR TODOS OS ATALHOS"
-        resetShortcutsBtn.TextColor3 = Colors.Text
-        resetShortcutsBtn.TextSize = 12
-        resetShortcutsBtn.Font = Enum.Font.GothamBold
-        resetShortcutsBtn.Parent = at
-        CreateCorner(resetShortcutsBtn, UDim.new(0,6))
-
-        local function ClearAllBindings()
-            for _, entry in pairs(ShortcutBindings) do
-                if entry.conn then pcall(function() entry.conn:Disconnect() end) end
-            end
-            ShortcutBindings = {}
-        end
-
-        resetShortcutsBtn.MouseButton1Click:Connect(function()
-            ClearAllBindings()
-            shortcutStatus.Text = "Atalhos redefinidos."
-            shortcutStatus.TextColor3 = Colors.Warning
-            task.delay(2, function() shortcutStatus.Text = "" end)
-        end)
+        local atHint = Instance.new("TextLabel")
+        atHint.Size = UDim2.new(1,0,0,60)
+        atHint.BackgroundTransparency = 1
+        atHint.Text = "Atalhos globais ativos no Hub:\n• Insert — minimizar/restaurar interface\n• G (padrão) — Dash"
+        atHint.TextColor3 = Colors.TextDark
+        atHint.TextSize = 12
+        atHint.TextWrapped = true
+        atHint.Font = Enum.Font.Gotham
+        atHint.TextXAlignment = Enum.TextXAlignment.Left
+        atHint.Parent = at
 
         -- ==================== SETTINGS TAB ====================
         local st = TabContents["Settings"]
-        local saveBtn = Instance.new("TextButton")
-        saveBtn.Size = UDim2.new(1,0,0,38)
-        saveBtn.BackgroundColor3 = Colors.Success
-        saveBtn.BorderSizePixel = 0
-        saveBtn.Text = "SALVAR CONFIGURAÇÕES"
-        saveBtn.TextColor3 = Colors.Text
-        saveBtn.TextSize = 12
-        saveBtn.Font = Enum.Font.GothamBold
-        saveBtn.Parent = st
-        CreateCorner(saveBtn, UDim.new(0,6))
-        saveBtn.MouseButton1Click:Connect(function()
-            SaveCurrentConfig()
-            saveBtn.Text = "SALVO!"
-            task.delay(1, function() saveBtn.Text = "SALVAR CONFIGURAÇÕES" end)
-        end)
+        local stHint = Instance.new("TextLabel")
+        stHint.Size = UDim2.new(1,0,0,50)
+        stHint.BackgroundTransparency = 1
+        stHint.Text = "Configurações são salvas automaticamente ao alterar qualquer opção."
+        stHint.TextColor3 = Colors.TextDark
+        stHint.TextSize = 12
+        stHint.TextWrapped = true
+        stHint.Font = Enum.Font.Gotham
+        stHint.TextXAlignment = Enum.TextXAlignment.Left
+        stHint.Parent = st
 
         local resetBtn = Instance.new("TextButton")
-        resetBtn.Size = UDim2.new(1,0,0,38)
-        resetBtn.BackgroundColor3 = Colors.ElementBg
+        resetBtn.Size = UDim2.new(1,0,0,40)
+        resetBtn.BackgroundColor3 = Color3.fromRGB(180,40,40)
         resetBtn.BorderSizePixel = 0
         resetBtn.Text = "RESETAR CONFIGURAÇÕES"
         resetBtn.TextColor3 = Colors.Text
-        resetBtn.TextSize = 12
+        resetBtn.TextSize = 13
         resetBtn.Font = Enum.Font.GothamBold
         resetBtn.Parent = st
         CreateCorner(resetBtn, UDim.new(0,6))
         resetBtn.MouseButton1Click:Connect(function()
-            SavedConfig = SaveSystem.DefaultConfig
-            SaveSystem:Save(SavedConfig)
-            ScreenGui:Destroy()
-            task.wait(0.5)
-            CreateInterface()
-            resetBtn.Text = "RESETADO!"
-            task.delay(1, function() resetBtn.Text = "RESETAR CONFIGURAÇÕES" end)
+            pcall(function() if delfile then delfile(SaveSystem.ConfigName..".json") end end)
+            stHint.Text = "Configurações resetadas. Reabra o script para aplicar."
+            stHint.TextColor3 = Colors.Success
         end)
-
-        local verLabel = Instance.new("TextLabel")
-        verLabel.Size = UDim2.new(1,0,0,30)
-        verLabel.BackgroundTransparency = 1
-        verLabel.Text = "Mokuro Hub v80 (Aimbot Skills)"
-        verLabel.TextColor3 = Colors.TextDark
-        verLabel.TextSize = 12
-        verLabel.Font = Enum.Font.Gotham
-        verLabel.Parent = st
-
-        -- Loop Principal
-        Connection = RunService.RenderStepped:Connect(function()
-            pcall(ApplyAimAssist)
-            pcall(UpdateESP)
-            pcall(UpdateMovement)
-            pcall(UpdateHitboxes)
-            if Movement.InfiniteJump then
-                local char = LocalPlayer.Character
-                if char then
-                    local hum = char:FindFirstChildOfClass("Humanoid")
-                    if hum and hum:GetState() == Enum.HumanoidStateType.Freefall then
-                        hum:ChangeState(Enum.HumanoidStateType.Jumping)
-                    end
-                end
-            end
-        end)
-
-        Players.PlayerAdded:Connect(CreateESP)
-        Players.PlayerRemoving:Connect(RemoveESP)
-        for _, p in ipairs(Players:GetPlayers()) do CreateESP(p) end
     end)
-
-    if not ok then
-        warn("[Mokuro Hub] Erro ao criar interface: " .. tostring(err))
-        Env.ESPMokuroRunning = nil
-    end
+    if not ok then warn("[Mokuro] Erro ao criar interface: "..tostring(err)) end
 end
 
-task.spawn(function()
-    CreateInterface()
-    UserInputService.InputBegan:Connect(function(input, gp)
-        if gp then return end
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            IsShooting = true
-            LastClickTime = tick()
-        end
-    end)
-    UserInputService.InputEnded:Connect(function(input)
-        if input.UserInputType == Enum.UserInputType.MouseButton1 then
-            IsShooting = false
-        end
-    end)
-    print("[Mokuro Hub] Carregado com sucesso!")
+-- ==================== MAIN LOOP ====================
+CreateInterface()
+
+Mouse.Button1Down:Connect(function() IsShooting = true end)
+Mouse.Button1Up:Connect(function() IsShooting = false end)
+
+Connection = RunService.RenderStepped:Connect(function()
+    pcall(UpdateESP)
+    pcall(UpdateHitboxes)
+    pcall(UpdateMovement)
+    pcall(ApplyAimAssist)
 end)
