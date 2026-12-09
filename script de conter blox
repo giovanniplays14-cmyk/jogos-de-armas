@@ -1,4 +1,4 @@
--- MOKURO HUB v80 (AUTO SHOOT + AIMBOT SKILLS)
+-- MOKURO HUB v81 (AUTO SHOOT + AIMBOT SKILLS FIX)
 -- ESP, Aim Assist, Teleport, Movement, Skills NC, Dash, Atalhos, Performance, Desempenho, Remover Partes, Auto Shot, Aimbot Skills
 local Env = (getgenv and getgenv()) or _G
 if Env.ESPMokuroRunning then warn("Mokuro Hub já está em execução.") return end
@@ -26,7 +26,7 @@ local Drawing = DrawingLibrary
 
 -- ==================== SAVE SYSTEM ====================
 local SaveSystem = {
-    ConfigName = "MokuroHub_Config_v80",
+    ConfigName = "MokuroHub_Config_v81",
     DefaultConfig = {
         AimAssist_Enabled=false, AimAssist_AlwaysOn=false, AimAssist_ShootToActivate=true,
         AimAssist_TeamCheck=true, AimAssist_LockTarget=false, AimAssist_MagnetMode=false,
@@ -50,6 +50,7 @@ local SaveSystem = {
         AutoShoot_Enabled=false, AutoShoot_SelectedTools={}, AutoShoot_Range=500,
         AutoShoot_Delay=0.1, AutoShoot_ChargeTime=0.1,
         AimbotSkills_Enabled=false, AimbotSkills_Range=300, AimbotSkills_Weapon="Sword",
+        AimbotSkills_SelectedTools={}, 
         AimbotSkills_Z=true, AimbotSkills_X=true, AimbotSkills_C=true, AimbotSkills_V=true, AimbotSkills_F=false,
         AimbotSkills_Delay=0.1,
         Skills_NoCooldownEnabled=false, Skills_CooldownInterval=0.15,
@@ -104,6 +105,7 @@ local AimbotSkills = {
     Enabled = SavedConfig.AimbotSkills_Enabled or false,
     Range = SavedConfig.AimbotSkills_Range or 300,
     Weapon = SavedConfig.AimbotSkills_Weapon or "Sword",
+    SelectedTools = NormalizeToolsDict(SavedConfig.AimbotSkills_SelectedTools),
     Skills = {
         Z = SavedConfig.AimbotSkills_Z ~= false,
         X = SavedConfig.AimbotSkills_X ~= false,
@@ -717,30 +719,36 @@ local function AimbotSkills_Start()
 
     AimbotSkills_Thread = task.spawn(function()
         while AimbotSkills_IsRunning and AimbotSkills.Enabled do
-            local target = AimbotSkills_GetNearestTarget()
-            if target then
-                AimbotSkills_TargetEnemy = target
-                
-                local keyMap = {
-                    Z = Enum.KeyCode.Z,
-                    X = Enum.KeyCode.X,
-                    C = Enum.KeyCode.C,
-                    V = Enum.KeyCode.V,
-                    F = Enum.KeyCode.F
-                }
+            local char = LocalPlayer.Character
+            local currentTool = char and char:FindFirstChildOfClass("Tool")
+            
+            -- AGORA SÓ FUNCIONA SE A ARMA EQUIPADA ESTIVER SELECIONADA NA LISTA
+            if currentTool and AimbotSkills.SelectedTools[currentTool.Name] then
+                local target = AimbotSkills_GetNearestTarget()
+                if target then
+                    AimbotSkills_TargetEnemy = target
+                    
+                    local keyMap = {
+                        Z = Enum.KeyCode.Z,
+                        X = Enum.KeyCode.X,
+                        C = Enum.KeyCode.C,
+                        V = Enum.KeyCode.V,
+                        F = Enum.KeyCode.F
+                    }
 
-                for skill, enabled in pairs(AimbotSkills.Skills) do
-                    if enabled and AimbotSkills_TargetEnemy then
-                        pcall(function()
-                            VirtualInputManager:SendKeyEvent(true, keyMap[skill], false, game)
-                            task.wait(0.05)
-                            VirtualInputManager:SendKeyEvent(false, keyMap[skill], false, game)
-                        end)
-                        task.wait(AimbotSkills.Delay)
+                    for skill, enabled in pairs(AimbotSkills.Skills) do
+                        if enabled and AimbotSkills_TargetEnemy then
+                            pcall(function()
+                                VirtualInputManager:SendKeyEvent(true, keyMap[skill], false, game)
+                                task.wait(0.05)
+                                VirtualInputManager:SendKeyEvent(false, keyMap[skill], false, game)
+                            end)
+                            task.wait(AimbotSkills.Delay)
+                        end
                     end
+                    
+                    AimbotSkills_TargetEnemy = nil
                 end
-                
-                AimbotSkills_TargetEnemy = nil
             end
             task.wait(0.1)
         end
@@ -1300,8 +1308,8 @@ local function SaveCurrentConfig()
         AutoShoot_Delay=AutoShoot.Delay,
         AutoShoot_ChargeTime=AutoShoot.ChargeTime,
         AimbotSkills_Enabled=AimbotSkills.Enabled, AimbotSkills_Range=AimbotSkills.Range,
-        AimbotSkills_Weapon=AimbotSkills.Weapon, AimbotSkills_Z=AimbotSkills.Skills.Z,
-        AimbotSkills_X=AimbotSkills.Skills.X, AimbotSkills_C=AimbotSkills.Skills.C,
+        AimbotSkills_Weapon=AimbotSkills.Weapon, AimbotSkills_SelectedTools=AimbotSkills.SelectedTools,
+        AimbotSkills_Z=AimbotSkills.Skills.Z, AimbotSkills_X=AimbotSkills.Skills.X, AimbotSkills_C=AimbotSkills.Skills.C,
         AimbotSkills_V=AimbotSkills.Skills.V, AimbotSkills_F=AimbotSkills.Skills.F,
         AimbotSkills_Delay=AimbotSkills.Delay,
         Skills_NoCooldownEnabled=Skills.NoCooldownEnabled,
@@ -2476,7 +2484,7 @@ local function CreateInterface()
         local asHint = Instance.new("TextLabel")
         asHint.Size = UDim2.new(1,0,0,50)
         asHint.BackgroundTransparency = 1
-        asHint.Text = "Ativa as skills (Z, X, C, V, F) automaticamente no inimigo mais próximo, usando o hook do mouse para garantir o acerto."
+        asHint.Text = "Selecione as armas abaixo. O script vai usar as skills automaticamente enquanto você estiver com a arma equipada."
         asHint.TextColor3 = Colors.TextDark
         asHint.TextSize = 11
         asHint.TextWrapped = true
@@ -2492,6 +2500,73 @@ local function CreateInterface()
             AimbotSkills.Weapon = v
         end, "AimbotSkills_Weapon")
 
+        local asRefreshBtn = Instance.new("TextButton")
+        asRefreshBtn.Size = UDim2.new(1,0,0,30)
+        asRefreshBtn.BackgroundColor3 = Colors.ElementBg
+        asRefreshBtn.BorderSizePixel = 0
+        asRefreshBtn.Text = "Atualizar Armas"
+        asRefreshBtn.TextColor3 = Colors.Text
+        asRefreshBtn.Font = Enum.Font.GothamBold
+        asRefreshBtn.TextSize = 12
+        asRefreshBtn.Parent = asTab
+        CreateCorner(asRefreshBtn, UDim.new(0,6))
+        
+        local asScroll = Instance.new("ScrollingFrame")
+        asScroll.Size = UDim2.new(1,0,0,100)
+        asScroll.BackgroundColor3 = Colors.ElementBg
+        asScroll.BorderSizePixel = 0
+        asScroll.ScrollBarThickness = 4
+        asScroll.ScrollBarImageColor3 = Colors.Accent
+        asScroll.CanvasSize = UDim2.new(0,0,0,0)
+        asScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+        asScroll.Parent = asTab
+        CreateCorner(asScroll, UDim.new(0,6))
+        local asScrollPad = Instance.new("UIPadding")
+        asScrollPad.PaddingTop = UDim.new(0,6); asScrollPad.PaddingBottom = UDim.new(0,6); asScrollPad.PaddingLeft = UDim.new(0,6); asScrollPad.PaddingRight = UDim.new(0,6)
+        asScrollPad.Parent = asScroll
+        local asScrollLayout = Instance.new("UIListLayout")
+        asScrollLayout.Padding = UDim.new(0,5)
+        asScrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
+        asScrollLayout.Parent = asScroll
+
+        local function RefreshAimbotShootItems()
+            for _, child in ipairs(asScroll:GetChildren()) do
+                if child:IsA("TextButton") then child:Destroy() end
+            end
+            local tools = {}
+            if LocalPlayer.Character then
+                for _, v in ipairs(LocalPlayer.Character:GetChildren()) do
+                    if v:IsA("Tool") then tools[v.Name] = true end
+                end
+            end
+            if LocalPlayer:FindFirstChild("Backpack") then
+                for _, v in ipairs(LocalPlayer.Backpack:GetChildren()) do
+                    if v:IsA("Tool") then tools[v.Name] = true end
+                end
+            end
+            
+            for toolName, _ in pairs(tools) do
+                local btn = Instance.new("TextButton")
+                btn.Size = UDim2.new(1,0,0,25)
+                btn.BackgroundColor3 = AimbotSkills.SelectedTools[toolName] and Color3.fromRGB(0,100,0) or Colors.Background
+                btn.BorderSizePixel = 0
+                btn.Text = toolName
+                btn.TextColor3 = Colors.Text
+                btn.Font = Enum.Font.Code
+                btn.TextSize = 12
+                btn.Parent = asScroll
+                CreateCorner(btn, UDim.new(0,4))
+                
+                btn.MouseButton1Click:Connect(function()
+                    AimbotSkills.SelectedTools[toolName] = not AimbotSkills.SelectedTools[toolName]
+                    btn.BackgroundColor3 = AimbotSkills.SelectedTools[toolName] and Color3.fromRGB(0,100,0) or Colors.Background
+                    SaveCurrentConfig()
+                end)
+            end
+        end
+
+        asRefreshBtn.MouseButton1Click:Connect(RefreshAimbotShootItems)
+
         CreateSlider(asTab, "Alcance Aimbot", 50, 500, AimbotSkills.Range, function(v)
             AimbotSkills.Range = v
         end, "AimbotSkills_Range")
@@ -2505,6 +2580,8 @@ local function CreateInterface()
         CreateToggle(asTab, "Usar Skill C", AimbotSkills.Skills.C, function(s) AimbotSkills.Skills.C = s end, "AimbotSkills_C")
         CreateToggle(asTab, "Usar Skill V", AimbotSkills.Skills.V, function(s) AimbotSkills.Skills.V = s end, "AimbotSkills_V")
         CreateToggle(asTab, "Usar Skill F", AimbotSkills.Skills.F, function(s) AimbotSkills.Skills.F = s end, "AimbotSkills_F")
+
+        task.spawn(function() task.wait(1) RefreshAimbotShootItems() end)
 
         -- ==================== PERFORMANCE TAB ====================
         local perf = TabContents["Performance"]
@@ -2938,7 +3015,7 @@ local function CreateInterface()
         local verLabel = Instance.new("TextLabel")
         verLabel.Size = UDim2.new(1,0,0,30)
         verLabel.BackgroundTransparency = 1
-        verLabel.Text = "Mokuro Hub v80 (Aimbot Skills)"
+        verLabel.Text = "Mokuro Hub v81 (Aimbot Skills Fix)"
         verLabel.TextColor3 = Colors.TextDark
         verLabel.TextSize = 12
         verLabel.Font = Enum.Font.Gotham
