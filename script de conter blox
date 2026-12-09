@@ -406,8 +406,7 @@ UserInputService.InputBegan:Connect(function(input, gp)
             break
         end
     end
-end)
--- ==================== CONTROL VARS ====================
+end)-- ==================== CONTROL VARS ====================
 local ESPObjects = {}
 local CurrentTarget, LockedTarget = nil, nil
 local FOV_Circle, FOV_Rect = nil, nil
